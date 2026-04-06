@@ -1,0 +1,325 @@
+{
+  "name": "Scrum Master - Portfolio Demo",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const mockIssues = [\n  { key: 'DX-3001', fields: { customfield_10835: 'Impeditivo', customfield_10868: 95, summary: 'Corrigir falha cr?tica na importa??o principal', assignee: { displayName: 'Dev S?nior' }, status: { name: 'Em andamento' }, customfield_10460: { value: 'Sustenta??o' }, priority: { name: 'Highest' }, issuetype: { name: 'Task' }, customfield_10015: '2026-04-01T09:00:00.000Z', duedate: '2026-04-08' } },\n  { key: 'DX-3002', fields: { customfield_10835: 'Alt?ssimo', customfield_10868: 88, summary: 'Ajustar regra de retorno do discador', assignee: { displayName: 'Dev S?nior' }, status: { name: 'Pronto para Retomada' }, customfield_10460: { value: 'Sustenta??o' }, priority: { name: 'High' }, issuetype: { name: 'Task' }, customfield_10015: '2026-04-02T09:00:00.000Z', duedate: '2026-04-09' } },\n  { key: 'DX-3003', fields: { customfield_10835: 'Alto', customfield_10868: 72, summary: 'Implementar melhoria no layout de exporta??o', assignee: { displayName: 'Dev S?nior' }, status: { name: 'Backlog' }, customfield_10460: { value: 'Implanta??o' }, priority: { name: 'Medium' }, issuetype: { name: 'Story' }, customfield_10015: '2026-04-03T09:00:00.000Z', duedate: '2026-04-11' } },\n  { key: 'DX-3004', fields: { customfield_10835: 'Baixo', customfield_10868: 40, summary: 'Refatorar rotina de valida??o secund?ria', assignee: { displayName: 'Dev S?nior' }, status: { name: 'Refinamento' }, customfield_10460: { value: 'Sustenta??o' }, priority: { name: 'Low' }, issuetype: { name: 'Task' }, customfield_10015: '2026-04-03T09:00:00.000Z', duedate: '2026-04-15' } },\n  { key: 'DX-3005', fields: { customfield_10835: 'Impeditivo', customfield_10868: 99, summary: 'Bug de processamento em lote com impacto operacional', assignee: { displayName: 'Dev S?nior' }, status: { name: 'Backlog' }, customfield_10460: { value: 'Sustenta??o' }, priority: { name: 'Highest' }, issuetype: { name: 'Bug' }, customfield_10015: '2026-04-01T09:00:00.000Z', duedate: '2026-04-07' } }\n]; return mockIssues.map(issue => ({ json: issue }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -80
+      ],
+      "id": "475127be-3479-4ce8-82cb-eb591cd41ff9",
+      "name": "Mock backlog"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"Origem\": \"BACKLOG_GERAL\",\n  \"Chave do jira\": \"{{ $json.key }}\",\n  \"Matriz de prioriza??o\": \"{{ $json.fields.customfield_10835 }}\",\n  \"Score atribu?do\": \"{{ $json.fields.customfield_10868 }}\",\n  \"Resumo\": \"{{ $json.fields.summary }}\",\n  \"Respons?vel\": \"{{ $json.fields.assignee && $json.fields.assignee.displayName ? $json.fields.assignee.displayName : 'Sem respons?vel' }}\",\n  \"Status\": \"{{ $json.fields.status.name }}\",\n  \"Tipo de atividade\": \"{{ $json.fields.customfield_10460 && $json.fields.customfield_10460.value ? $json.fields.customfield_10460.value : 'Sustenta??o' }}\",\n  \"Tipo_item\": \"{{ $json.fields.issuetype && $json.fields.issuetype.name ? $json.fields.issuetype.name : 'Task' }}\",\n  \"Prioridade\": \"{{ $json.fields.priority && $json.fields.priority.name ? $json.fields.priority.name : '' }}\",\n  \"In?cio do atendimento\": \"{{ (() => { const f = $json.fields; const v = f.customfield_10015 || f.created; if (!v) return ''; const d = new Date(v); if (isNaN(d)) return v; const dd = String(d.getDate()).padStart(2,'0'); const mm = String(d.getMonth()+1).padStart(2,'0'); const yyyy = d.getFullYear(); return `${dd}-${mm}-${yyyy}`; })() }}\",\n  \"Prazo limite\": \"{{ (() => { const f = $json.fields; const v = f.duedate; if (!v) return ''; const d = new Date(v); if (isNaN(d)) return v; const dd = String(d.getDate()).padStart(2,'0'); const mm = String(d.getMonth()+1).padStart(2,'0'); const yyyy = d.getFullYear(); return `${dd}-${mm}-${yyyy}`; })() }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        80,
+        -80
+      ],
+      "id": "4acbd987-8e52-443e-a59e-24c3fab1b408",
+      "name": "Normalizar dados",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================\n// PLANEJADOR DE SPRINT – VERSÃO FINAL CONSOLIDADA\n// =====================================================\n// Papel do node:\n// - Decidir objetivamente quais itens entram na sprint\n// - Respeitar capacidade do time\n// - Priorizar continuidade e entrega real\n// - Eliminar itens bloqueados operacionalmente\n// =====================================================\n\n\n\n// =====================================================\n// CONFIGURAÇÃO DO TIME\n// =====================================================\n// Define o time, sua capacidade total e distribuição interna.\n// A capacidade é tratada como um recurso finito e rígido.\nconst TIME = {\n  nome: 'PreOne',\n  capacidadeTotal: 8,\n  membros: [\n    { id: 'senior', nome: 'Dev Sênior', capacidade: 8 },\n  ],\n};\n\n\n\n// =====================================================\n// ENTRADA\n// =====================================================\n// Recebe todos os itens normalizados vindos do node anterior.\nconst items = $input.all();\n\n\n\n// =====================================================\n// FUNÇÕES AUXILIARES – PRIORIZAÇÃO E NORMALIZAÇÃO\n// =====================================================\n\n// Ordem da matriz de priorização.\n// Quanto menor o índice, maior a prioridade.\nfunction prioridadeMatriz(valor) {\n  const ordem = ['Impeditivo', 'Altíssimo', 'Alto', 'Baixo', 'Muito baixo'];\n  const idx = ordem.indexOf(valor || '');\n  return idx === -1 ? ordem.length : idx;\n}\n\n// Converte score textual em número seguro.\nfunction parseScore(score) {\n  if (score === null || score === undefined) return 0;\n  const n = Number(String(score).replace(',', '.'));\n  return isNaN(n) ? 0 : n;\n}\n\n// Converte prazo limite DD-MM-AAAA para timestamp.\n// Retorna null se inválido ou ausente.\nfunction parsePrazoLimite(prazoStr) {\n  if (!prazoStr) return null;\n  const partes = prazoStr.split('-');\n  if (partes.length !== 3) return null;\n\n  const [diaStr, mesStr, anoStr] = partes;\n  const dia = Number(diaStr);\n  const mes = Number(mesStr);\n  const ano = Number(anoStr);\n\n  if (!dia || !mes || !ano) return null;\n\n  return new Date(ano, mes - 1, dia).getTime();\n}\n\n// Define peso (pontos) por tipo de atividade.\n// Controla o consumo de capacidade.\nfunction pesoAtividade(tipoAtividade) {\n  const t = (tipoAtividade || '').toLowerCase();\n\n  if (t.includes('implant')) return 2;\n  if (t.includes('susten')) return 1;\n\n  return 1;\n}\n\n// Classifica status do workflow em categorias operacionais.\n// Esta função é a base da elegibilidade por status.\nfunction classificarStatus(status) {\n  const s = String(status || '').toUpperCase().trim();\n\n  if (s === 'EM ANDAMENTO') return 'ATIVO';\n  if (s === 'PRONTO PARA RETOMADA') return 'ATIVO';\n\n  if (s === 'BACKLOG') return 'BACKLOG';\n\n  // Nunca entram automaticamente\n  if (\n    s === 'REFINAMENTO' ||\n    s === 'AGUARDA INFORMAÇÕES' ||\n    s === 'CANCELADO' ||\n    s === 'CONCLUÍDO'\n  ) {\n    return 'BLOQUEADO';\n  }\n\n  // Fallback defensivo: tudo que não for reconhecido é bloqueado\n  return 'BLOQUEADO';\n}\n\n\n\n// =====================================================\n// ENRIQUECIMENTO DOS ITENS\n// =====================================================\n// Cada item recebe atributos calculados para decisão:\n// - Score numérico\n// - Prazo em timestamp\n// - Pontos\n// - Classificação de status\nconst enriched = items.map((item, index) => {\n  const j = item.json;\n\n  const matriz = j['Matriz de priorização'] || '';\n  const score = parseScore(j['Score atribuído']);\n  const prazoTs = parsePrazoLimite(j['Prazo limite']);\n  const tipoItem = j['Tipo_item'] || '';\n  const tipoAtividade = j['Tipo de atividade'] || '';\n  const status = j['Status'] || '';\n  const classificacaoStatus = classificarStatus(status);\n  const pontos = pesoAtividade(tipoAtividade);\n\n  return {\n    index,\n    item,\n    matriz,\n    score,\n    prazoTs,\n    tipoItem,\n    tipoAtividade,\n    status,\n    classificacaoStatus,\n    pontos,\n  };\n});\n\n\n\n// =====================================================\n// IDENTIFICAÇÃO DE ITENS OBRIGATÓRIOS\n// =====================================================\n// Bugs e itens com matriz Impeditivo entram sempre,\n// independentemente de status ou capacidade.\nconst obrigatorios = [];\nconst indicesObrigatorios = new Set();\n\nfor (const e of enriched) {\n  const isBug = (e.tipoItem || '').toLowerCase() === 'bug';\n  const isImpeditivo = e.matriz === 'Impeditivo';\n\n  if (isBug || isImpeditivo) {\n    obrigatorios.push(e);\n    indicesObrigatorios.add(e.index);\n  }\n}\n\n// Soma de pontos já consumidos pelos obrigatórios.\nlet pontosObrigatorios = 0;\nfor (const e of obrigatorios) {\n  pontosObrigatorios += e.pontos;\n}\n\n\n\n// =====================================================\n// DEFINIÇÃO DOS ITENS OPCIONAIS\n// =====================================================\n// Apenas itens:\n// - Que não são obrigatórios\n// - Que não estejam BLOQUEADOS por status\nconst opcionais = enriched.filter(\n  e =>\n    !indicesObrigatorios.has(e.index) &&\n    e.classificacaoStatus !== 'BLOQUEADO'\n);\n\n// Ordenação respeitando exatamente a prioridade definida:\n// 1. ATIVO (em andamento / pronto para retomada)\n// 2. Matriz de priorização\n// 3. Score\n// 4. Prazo mais próximo\nopcionais.sort((a, b) => {\n  if (a.classificacaoStatus !== b.classificacaoStatus) {\n    if (a.classificacaoStatus === 'ATIVO') return -1;\n    if (b.classificacaoStatus === 'ATIVO') return 1;\n  }\n\n  const pa = prioridadeMatriz(a.matriz);\n  const pb = prioridadeMatriz(b.matriz);\n  if (pa !== pb) return pa - pb;\n\n  if (a.score !== b.score) return b.score - a.score;\n\n  if (a.prazoTs === null && b.prazoTs === null) return 0;\n  if (a.prazoTs === null) return 1;\n  if (b.prazoTs === null) return -1;\n\n  return a.prazoTs - b.prazoTs;\n});\n\n\n\n// =====================================================\n// SELEÇÃO FINAL POR CAPACIDADE DO TIME\n// =====================================================\nconst selecionados = new Set();\n\n// Inclui todos os obrigatórios\nfor (const e of obrigatorios) {\n  selecionados.add(e.index);\n}\n\n// Calcula capacidade restante\nlet restante = TIME.capacidadeTotal - pontosObrigatorios;\nif (restante < 0) restante = 0;\n\n// Preenche com opcionais até acabar a capacidade\nif (restante > 0) {\n  for (const e of opcionais) {\n    if (e.pontos <= restante) {\n      selecionados.add(e.index);\n      restante -= e.pontos;\n    }\n  }\n}\n\n\n\n// =====================================================\n// ALOCAÇÃO SUGERIDA DE RESPONSÁVEIS\n// =====================================================\nconst itensSelecionados = enriched.filter(e => selecionados.has(e.index));\n\nconst capacidadePorPessoa = {};\nTIME.membros.forEach(m => {\n  capacidadePorPessoa[m.id] = {\n    ...m,\n    restante: m.capacidade,\n  };\n});\n\nconst atribuicoes = {};\n\nfor (const e of itensSelecionados) {\n  let escolhido = null;\n\n  for (const m of TIME.membros) {\n    const c = capacidadePorPessoa[m.id];\n    if (c.restante >= e.pontos) {\n      escolhido = c;\n      break;\n    }\n  }\n\n  if (!escolhido) {\n    escolhido = TIME.membros\n      .map(m => capacidadePorPessoa[m.id])\n      .sort((a, b) => b.restante - a.restante)[0];\n  }\n\n  capacidadePorPessoa[escolhido.id].restante -= e.pontos;\n  atribuicoes[e.index] = escolhido.nome;\n}\n\n\n\n// =====================================================\n// MONTAGEM DA SAÍDA FINAL\n// =====================================================\n// Marca explicitamente:\n// - Se entra ou não na sprint\n// - Motivo da inclusão\n// - Pontos consumidos\n// - Responsável sugerido\nconst newItems = items.map((item, idx) => {\n  const original = item.json;\n  const ref = enriched.find(e => e.index === idx);\n\n  const entra = selecionados.has(idx);\n\n  let motivo = null;\n  const isBug = (ref?.tipoItem || '').toLowerCase() === 'bug';\n  const isImp = ref?.matriz === 'Impeditivo';\n\n  if (entra) {\n    if (isBug && isImp) motivo = 'Bug + Impeditivo';\n    else if (isBug) motivo = 'Bug';\n    else if (isImp) motivo = 'Impeditivo';\n    else if (ref?.classificacaoStatus === 'ATIVO') motivo = 'Em andamento / Retomada';\n    else motivo = 'Completar capacidade';\n  }\n\n  const responsavelSugerido = entra ? (atribuicoes[idx] || null) : null;\n\n  return {\n    json: {\n      ...original,\n      pontosItem: ref?.pontos ?? null,\n      entraNaSprint: entra,\n      motivoInclusaoSprint: motivo,\n      Time: TIME.nome,\n      'Responsável sugerido': responsavelSugerido,\n    },\n  };\n});\n\nreturn newItems;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -80
+      ],
+      "id": "4d229cec-16fd-4a72-aed6-132593108d18",
+      "name": "Planejador de Sprint Preone"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst issues = items\n  .filter(i => i.json.entraNaSprint)\n  .map(i => i.json[\"Chave do jira\"]);\n\n// Monta o JSON que o Jira espera, já como string\nconst jiraBody = JSON.stringify({ issues });\n\nreturn [\n  {\n    json: {\n      issues,\n      jiraBody,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -80
+      ],
+      "id": "5e4eb03c-d5c8-4e1f-a08b-72053639e4a6",
+      "name": "Agrupa issues da Sprint"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agora = new Date(); const yyyy = agora.getFullYear(); const mm = String(agora.getMonth() + 1).padStart(2, '0'); const dd = String(agora.getDate()).padStart(2, '0'); const end = new Date(agora.getTime() + 7 * 24 * 60 * 60 * 1000); const yyyyEnd = end.getFullYear(); const mmEnd = String(end.getMonth() + 1).padStart(2, '0'); const ddEnd = String(end.getDate()).padStart(2, '0'); return [{ json: { id: 'SPRINT-DEMO-01', name: `PreOne Sprint ${dd}-${mm}-${yyyy}`, originBoardId: 'BOARD-DEMO-01', startDate: `${yyyy}-${mm}-${dd}`, endDate: `${yyyyEnd}-${mmEnd}-${ddEnd}`, goal: 'Sprint autom?tica demonstrativa para portf?lio' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        -80
+      ],
+      "id": "d845da7b-eb3a-438f-8fd3-7b6f421378af",
+      "name": "Criar sprint mock"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"acao\": \"adicionar_issues_na_sprint\",\n  \"sprint_id\": {{ JSON.stringify($(\"Criar sprint mock\").item.json.id) }},\n  \"issues\": {{ JSON.stringify($(\"Agrupa issues da Sprint\").item.json.issues || []) }},\n  \"destino\": \"jira-mock\"\n}"
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        928,
+        -80
+      ],
+      "id": "3fcd82aa-7866-411b-a9cf-e3a8473524c5",
+      "name": "Adicionar chamados ? sprint mock"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"acao\": \"iniciar_sprint\",\n  \"sprint_id\": {{ JSON.stringify($(\"Criar sprint mock\").item.json.id) }},\n  \"name\": {{ JSON.stringify($(\"Criar sprint mock\").item.json.name) }},\n  \"goal\": {{ JSON.stringify($(\"Criar sprint mock\").item.json.goal) }},\n  \"state\": \"active\",\n  \"issues_planejadas\": {{ JSON.stringify($(\"Agrupa issues da Sprint\").item.json.issues || []) }}\n}"
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1136,
+        -80
+      ],
+      "id": "7b54e3d2-034b-453e-a160-8c68d46f700e",
+      "name": "Iniciar sprint mock"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        -80
+      ],
+      "id": "4458fba3-1190-48b0-b824-f5876ca556fa",
+      "name": "Planejar sprint (demo)"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        176
+      ],
+      "id": "143a9897-6901-467d-b5de-4ba06345df4d",
+      "name": "Concluir sprint (demo)"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"acao\": \"concluir_sprint\",\n  \"sprint_id\": {{ JSON.stringify($node[\"Buscar sprint ativa mock\"].json[\"values\"][0][\"id\"]) }},\n  \"name\": {{ JSON.stringify($node[\"Buscar sprint ativa mock\"].json[\"values\"][0][\"name\"]) }},\n  \"state\": \"closed\",\n  \"destino\": \"jira-mock\"\n}"
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        96,
+        176
+      ],
+      "id": "8904dd92-0bcc-4fe9-903b-34e9a529e8c4",
+      "name": "Concluir sprint mock"
+    },
+    {
+      "parameters": {
+        "jsCode": "let itemsPlanejados = []; try { itemsPlanejados = $('Planejador de Sprint Preone').all(); } catch (e) { itemsPlanejados = $input.all(); } let nomeSprint = 'Sprint Semanal'; try { nomeSprint = $('Iniciar sprint mock').first().json.name || 'Sprint Semanal'; } catch (e) {} const selecionados = itemsPlanejados.filter(i => i.json.entraNaSprint); const naoSelecionados = itemsPlanejados.filter(i => !i.json.entraNaSprint); const linhasSelecionadas = selecionados.map(item => { const j = item.json; return `<tr><td>${j['Chave do jira']}</td><td>${j['Resumo']}</td><td>${j['motivoInclusaoSprint'] || '-'}</td><td>${j['Respons?vel sugerido'] || '-'}</td></tr>`; }).join(''); const linhasNaoSelecionadas = naoSelecionados.map(item => { const j = item.json; return `<tr><td>${j['Chave do jira']}</td><td>${j['Resumo']}</td><td>${j['Status']}</td></tr>`; }).join(''); const htmlReport = `<html><body style=\"font-family:Arial,sans-serif;background:#f6f8fb;padding:24px;color:#1f2937;\"><div style=\"max-width:900px;margin:0 auto;background:#ffffff;border:1px solid #dbe3f0;border-radius:16px;overflow:hidden;\"><div style=\"background:#0f4c81;color:#fff;padding:24px;\"><h1 style=\"margin:0;font-size:24px;\">Relat?rio de Planejamento de Sprint</h1><p style=\"margin:8px 0 0 0;opacity:.9;\">${nomeSprint}</p></div><div style=\"padding:24px;\"><p>Fluxo demonstrativo com dados mockados para portf?lio.</p><h2 style=\"font-size:18px;\">Itens selecionados</h2><table style=\"width:100%;border-collapse:collapse;margin-bottom:24px;\"><tr><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Chave</th><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Resumo</th><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Motivo</th><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Respons?vel sugerido</th></tr>${linhasSelecionadas || '<tr><td colspan=\"4\" style=\"padding:8px;\">Nenhum item selecionado.</td></tr>'}</table><h2 style=\"font-size:18px;\">Itens fora da sprint</h2><table style=\"width:100%;border-collapse:collapse;\"><tr><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Chave</th><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Resumo</th><th style=\"text-align:left;border-bottom:1px solid #dbe3f0;padding:8px;\">Status</th></tr>${linhasNaoSelecionadas || '<tr><td colspan=\"3\" style=\"padding:8px;\">Todos os itens foram selecionados.</td></tr>'}</table></div></div></body></html>`; return [{ json: { htmlReport, sprint: nomeSprint, totalSelecionados: selecionados.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        -80
+      ],
+      "id": "d8df360e-2aad-4e2d-bf50-dcf8deb9e89b",
+      "name": "Geração de HTML"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"acao\": \"enviar_report_sprint\",\n  \"canal\": \"mock-email\",\n  \"destinatarios_mock\": [\"scrum.master@empresa-demo.com\"],\n  \"assunto\": \"Sprint semanal - PreOne\",\n  \"html_preview\": {{ JSON.stringify($json.htmlReport || \"\") }}\n}"
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1536,
+        -80
+      ],
+      "id": "0aff184b-fd43-4f74-81e4-553c508d8ebe",
+      "name": "Registrar envio de report mock"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { values: [{ id: 'SPRINT-DEMO-ATIVA', name: 'PreOne Sprint Demo Ativa', startDate: '2026-04-01T09:00:00.000Z', goal: 'Concluir itens priorit?rios e estabilizar backlog cr?tico' }] } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        176
+      ],
+      "id": "d2e6538d-381f-4ffb-8a47-dd6be3640931",
+      "name": "Buscar sprint ativa mock"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Planejar sprint (demo)": {
+      "main": [
+        [
+          {
+            "node": "Mock backlog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock backlog": {
+      "main": [
+        [
+          {
+            "node": "Normalizar dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar dados": {
+      "main": [
+        [
+          {
+            "node": "Planejador de Sprint Preone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planejador de Sprint Preone": {
+      "main": [
+        [
+          {
+            "node": "Agrupa issues da Sprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agrupa issues da Sprint": {
+      "main": [
+        [
+          {
+            "node": "Criar sprint mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar sprint mock": {
+      "main": [
+        [
+          {
+            "node": "Adicionar chamados ? sprint mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adicionar chamados ? sprint mock": {
+      "main": [
+        [
+          {
+            "node": "Iniciar sprint mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Iniciar sprint mock": {
+      "main": [
+        [
+          {
+            "node": "Gera??o de HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gera??o de HTML": {
+      "main": [
+        [
+          {
+            "node": "Registrar envio de report mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar envio de report mock": {
+      "main": [
+        []
+      ]
+    },
+    "Concluir sprint (demo)": {
+      "main": [
+        [
+          {
+            "node": "Buscar sprint ativa mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar sprint ativa mock": {
+      "main": [
+        [
+          {
+            "node": "Concluir sprint mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Concluir sprint mock": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "America/Sao_Paulo",
+    "saveExecutionProgress": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

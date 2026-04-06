@@ -1,0 +1,1359 @@
+{
+  "name": "DX - STATUS REPORT - Portfolio Demo",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"Origem\": \"SPRINT\",\n  \"Chave do jira\": {{ JSON.stringify($json.key) }},\n  \"Resumo\": {{ JSON.stringify($json.fields.summary) }},\n  \"Responsável\": {{ JSON.stringify($json.fields.assignee && $json.fields.assignee.displayName ? $json.fields.assignee.displayName : 'Sem responsável') }},\n  \"Status\": {{ JSON.stringify($json.fields.status && $json.fields.status.name ? $json.fields.status.name : 'Sem status') }},\n\n  \"Status mudou em\": \"{{ (() => { \n    const calculado = $json['Status_mudou_em'];\n    if (calculado) return calculado;\n    const f = $json.fields || {};\n    const v = f.statuscategorychangedate;\n    if (!v) return '';\n    const d = new Date(v);\n    return isNaN(d) ? String(v) : d.toISOString();\n  })() }}\",\n\n  \"Tempo no status atual\": \"{{ $json['Tempo_no_status_atual_dias'] || '' }}\",\n  \"Histórico de Tempo\": {{ JSON.stringify($json['Historico_Completo_Dias'] || '') }},\n\n  \"Tipo de atividade\": {{ JSON.stringify($json.fields.customfield_10460 && $json.fields.customfield_10460.value ? $json.fields.customfield_10460.value : 'Sustentação') }},\n  \"Prioridade\": {{ JSON.stringify($json.fields.priority && $json.fields.priority.name ? $json.fields.priority.name : '') }},\n  \"Matriz de priorização\": {{ JSON.stringify($json.fields.customfield_10835 && $json.fields.customfield_10835.value ? $json.fields.customfield_10835.value : $json.fields.customfield_10835) }},\n  \"Score atribuído\": \"{{ $json.fields.customfield_10868 ? $json.fields.customfield_10868 : '' }}\",\n  \"Componente\": {{ JSON.stringify($json.fields.components && $json.fields.components.length > 0 ? $json.fields.components[0].name : 'Sem componente') }},\n\n  \"Sprint\": {{ JSON.stringify((() => {\n    const f = $json.fields;\n    const s = f.customfield_10020;\n    if (!s || !Array.isArray(s) || !s.length) return '';\n    return s[0].name || '';\n  })()) }},\n\n  \"Início do atendimento\": \"{{ (() => { \n    const f = $json.fields;\n    const v = f.customfield_10015 || f.created;\n    if (!v) return '';\n    const d = new Date(v);\n    if (isNaN(d)) return v;\n    const dd = String(d.getDate()).padStart(2,'0');\n    const mm = String(d.getMonth()+1).padStart(2,'0');\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })() }}\",\n\n  \"Prazo limite\": \"{{ (() => {\n    const f = $json.fields;\n    const v = f.duedate;\n    if (!v) return '';\n    const d = new Date(v);\n    if (isNaN(d)) return v;\n    const dd = String(d.getDate()).padStart(2,'0');\n    const mm = String(d.getMonth()+1).padStart(2,'0');\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })() }}\",\n\n  \"Horas por status\": {{ JSON.stringify((() => {\n    const h = $json[\"Horas_por_status\"];\n    if (!h || typeof h !== \"object\") return \"\";\n    return Object.entries(h)\n      .map(([st, val]) => `${st}: ${val}`)\n      .join(\" | \");\n  })()) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -48,
+        1856
+      ],
+      "id": "b890ce5e-ccdf-4456-861f-b6896020ac7d",
+      "name": "Normaliza sprint",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "options": {
+          "jql": "project = DX AND statusCategory != Done AND (sprint is EMPTY OR sprint not in openSprints())"
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        1472
+      ],
+      "id": "607921b6-d536-4657-b8a1-3a6264d3cc3b",
+      "name": "Busca backlog1",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "options": {
+          "jql": "project = DX AND sprint in openSprints() AND statusCategory != Done"
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        1872
+      ],
+      "id": "bd1f970b-c4ea-4b7c-b20f-2c518b934d98",
+      "name": "Busca sprint atual1",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"Origem\": \"BACKLOG_GERAL\",\n  \"Chave do jira\": {{ JSON.stringify($json.key || \"\") }},\n  \"Resumo\": {{ JSON.stringify($json.fields?.summary || \"\") }},\n  \"Responsável\": {{ JSON.stringify($json.fields?.assignee?.displayName || \"Sem responsável\") }},\n  \"Status\": {{ JSON.stringify($json.fields?.status?.name || \"Sem status\") }},\n\n  \"Status mudou em\": {{ JSON.stringify((() => {\n    const calculado = $json[\"Status_mudou_em\"];\n    if (calculado) return calculado;\n\n    const f = $json.fields || {};\n    const v = f.statuscategorychangedate;\n    if (!v) return \"\";\n    const d = new Date(v);\n    return isNaN(d) ? String(v) : d.toISOString();\n  })()) }},\n\n  \"Tempo no status atual\": {{ JSON.stringify($json[\"Tempo_no_status_atual_dias\"] ?? \"\") }},\n\n  \"Tipo de atividade\": {{ JSON.stringify($json.fields?.customfield_10460?.value || \"Sustentação\") }},\n  \"Prioridade\": {{ JSON.stringify($json.fields?.priority?.name || \"\") }},\n  \"Matriz de priorização\": {{ JSON.stringify($json.fields?.customfield_10835?.value ?? $json.fields?.customfield_10835 ?? \"\") }},\n  \"Score atribuído\": {{ JSON.stringify($json.fields?.customfield_10868 ?? \"\") }},\n  \"Componente\": {{ JSON.stringify(($json.fields?.components?.[0]?.name) || \"Sem componente\") }},\n\n  \"Início do atendimento\": {{ JSON.stringify((() => {\n    const f = $json.fields || {};\n    const v = f.customfield_10015 || f.created;\n    if (!v) return \"\";\n    const d = new Date(v);\n    if (isNaN(d)) return String(v);\n    const dd = String(d.getDate()).padStart(2,\"0\");\n    const mm = String(d.getMonth()+1).padStart(2,\"0\");\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })()) }},\n\n  \"Prazo limite\": {{ JSON.stringify((() => {\n    const f = $json.fields || {};\n    const v = f.duedate;\n    if (!v) return \"\";\n    const d = new Date(v);\n    if (isNaN(d)) return String(v);\n    const dd = String(d.getDate()).padStart(2,\"0\");\n    const mm = String(d.getMonth()+1).padStart(2,\"0\");\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })()) }},\n\n  \"Histórico de Tempo\": {{ JSON.stringify($json[\"Historico_Completo_Dias\"] ?? \"\") }},\n\n\"Horas por status\": {{ JSON.stringify((() => {\n  const h = $json[\"Horas_por_status\"];\n  if (!h || typeof h !== \"object\") return \"\";\n  return Object.entries(h)\n    .map(([st, val]) => `${st}: ${val}`)\n    .join(\" | \");\n})()) }}\n\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -48,
+        1456
+      ],
+      "id": "ecdcb29e-02a7-4e66-9517-7f19fe0e736b",
+      "name": "Normaliza backlog geral1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "={{`https://sua-empresa.atlassian.net/rest/api/3/issue/${$json.key}?expand=changelog&fields=status,statuscategorychangedate,created`}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -752,
+        1296
+      ],
+      "id": "49c68e09-2c65-455d-8614-bd8b7dc8ec0b",
+      "name": "Get changelog",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Unnamed credential 3"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =======================================================\n// CALCULA TEMPO POR STATUS (BASE EM HORAS)\n// =======================================================\nfunction calculateTimeInStatuses(issue) {\n  const histories = issue?.changelog?.histories || [];\n  const createdDate = new Date(issue.fields.created);\n\n  // 1. Mapear todas as transições de status\n  const changes = [];\n  histories.forEach(h => {\n    const item = (h.items || []).find(i => String(i.field).toLowerCase() === 'status');\n    if (item) {\n      changes.push({\n        date: new Date(h.created),\n        from: item.fromString,\n        to: item.toString\n      });\n    }\n  });\n\n  // Ordenar cronologicamente\n  changes.sort((a, b) => a.date - b.date);\n\n  const durationsMs = {};\n  let lastTime = createdDate.getTime();\n\n  // Define status inicial\n  let currentStatus = changes.length > 0 \n    ? changes[0].from \n    : (issue.fields?.status?.name || 'Unknown');\n\n  // 2. Calcular tempo entre transições\n  changes.forEach(change => {\n    const changeTime = change.date.getTime();\n    const diffMs = changeTime - lastTime;\n\n    durationsMs[currentStatus] = (durationsMs[currentStatus] || 0) + diffMs;\n\n    currentStatus = change.to;\n    lastTime = changeTime;\n  });\n\n  // 3. Calcular tempo do último status até agora\n  const now = new Date().getTime();\n  const diffMs = now - lastTime;\n  durationsMs[currentStatus] = (durationsMs[currentStatus] || 0) + diffMs;\n\n  // Converte para horas\n  const durationsHours = {};\n  Object.entries(durationsMs).forEach(([st, ms]) => {\n    durationsHours[st] = ms / (1000 * 60 * 60);\n  });\n\n  // Texto em dias (para leitura humana)\n  const historicoTexto = Object.entries(durationsHours)\n    .sort((a, b) => b[1] - a[1])\n    .map(([st, hours]) => `${st}: ${(hours / 24).toFixed(1)}d`)\n    .join(' | ');\n\n  return {\n    hoursByStatus: durationsHours,\n    historicoTexto\n  };\n}\n\n// =======================================================\n// CONVERSÃO HORAS -> HH:MM:SS\n// =======================================================\nfunction hoursToHHMMSS(hours) {\n  const totalSeconds = Math.round(hours * 3600);\n  const h = Math.floor(totalSeconds / 3600);\n  const m = Math.floor((totalSeconds % 3600) / 60);\n  const s = totalSeconds % 60;\n  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;\n}\n\n// =======================================================\n// LÓGICA ORIGINAL (MANTIDA)\n// =======================================================\nfunction lastStatusChangeISO(issue) {\n  const histories = issue?.changelog?.histories || [];\n  for (let i = histories.length - 1; i >= 0; i--) {\n    const h = histories[i];\n    const items = h?.items || [];\n    const changed = items.some(it => String(it?.field || '').toLowerCase() === 'status');\n    if (changed) {\n      const d = new Date(h.created);\n      return isNaN(d) ? h.created : d.toISOString();\n    }\n  }\n  const fallback = issue?.fields?.statuscategorychangedate;\n  if (!fallback) return '';\n  const d2 = new Date(fallback);\n  return isNaN(d2) ? String(fallback) : d2.toISOString();\n}\n\nfunction diffDays(dateIso) {\n  if (!dateIso) return '';\n  const d = new Date(dateIso);\n  if (isNaN(d)) return '';\n  const now = new Date();\n  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());\n  const base = new Date(d.getFullYear(), d.getMonth(), d.getDate());\n  const diff = Math.floor((today.getTime() - base.getTime()) / (1000 * 60 * 60 * 24));\n  return diff < 0 ? '0' : String(diff);\n}\n\n// =======================================================\n// PROCESSAMENTO FINAL\n// =======================================================\nconst inputItems = $input.all();\n\nreturn inputItems.map(item => {\n  const issue = item.json;\n  const statusChangedIso = lastStatusChangeISO(issue);\n  \n  const timeData = calculateTimeInStatuses(issue);\n\n  return {\n    json: {\n      key: issue.key,\n      Status_mudou_em: statusChangedIso,\n      Tempo_no_status_atual_dias: diffDays(statusChangedIso),\n      Historico_Completo_Dias: timeData.historicoTexto,\n      Horas_por_status: Object.fromEntries(\n        Object.entries(timeData.hoursByStatus)\n          .map(([st, h]) => [st, hoursToHHMMSS(h)])\n      )\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        1280
+      ],
+      "id": "1f75f0bb-9fd0-42cf-8d2a-aac366004114",
+      "name": "Code Extrator Datas"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "key",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -304,
+        1456
+      ],
+      "id": "a4fe5b09-38b2-4c8f-9ac9-c244214c1263",
+      "name": "Merge Backlog Enrichment (Join)1"
+    },
+    {
+      "parameters": {
+        "url": "={{`https://sua-empresa.atlassian.net/rest/api/3/issue/${$json.key}?expand=changelog&fields=status,statuscategorychangedate,created`}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -752,
+        1728
+      ],
+      "id": "5065ec57-3c1e-4ac5-ada9-22e45b0ad391",
+      "name": "Get changelog1",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Unnamed credential 3"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =======================================================\n// CALCULA TEMPO POR STATUS (BASE EM HORAS)\n// =======================================================\nfunction calculateTimeInStatuses(issue) {\n  const histories = issue?.changelog?.histories || [];\n  const createdDate = new Date(issue.fields.created);\n  \n  // 1. Mapear todas as transições de status\n  const changes = [];\n  histories.forEach(h => {\n    const item = (h.items || []).find(i => String(i.field).toLowerCase() === 'status');\n    if (item) {\n      changes.push({\n        date: new Date(h.created),\n        from: item.fromString,\n        to: item.toString\n      });\n    }\n  });\n  \n  // Ordenar cronologicamente\n  changes.sort((a, b) => a.date - b.date);\n  \n  const durationsMs = {};\n  let lastTime = createdDate.getTime();\n  \n  // Define status inicial\n  let currentStatus = changes.length > 0 \n    ? changes[0].from \n    : (issue.fields?.status?.name || 'Unknown');\n  \n  // 2. Calcular tempo entre transições\n  changes.forEach(change => {\n    const changeTime = change.date.getTime();\n    const diffMs = changeTime - lastTime;\n    \n    durationsMs[currentStatus] = (durationsMs[currentStatus] || 0) + diffMs;\n    \n    currentStatus = change.to;\n    lastTime = changeTime;\n  });\n  \n  // 3. Calcular tempo do último status até agora\n  const now = new Date().getTime();\n  const diffMs = now - lastTime;\n  durationsMs[currentStatus] = (durationsMs[currentStatus] || 0) + diffMs;\n  \n  // Converte para horas\n  const durationsHours = {};\n  Object.entries(durationsMs).forEach(([st, ms]) => {\n    durationsHours[st] = ms / (1000 * 60 * 60);\n  });\n  \n  // Texto em dias (para relatório)\n  const historicoTexto = Object.entries(durationsHours)\n    .sort((a, b) => b[1] - a[1]) \n    .map(([st, hours]) => `${st}: ${(hours / 24).toFixed(1)}d`)\n    .join(' | ');\n  \n  return {\n    hoursByStatus: durationsHours,\n    historicoTexto\n  };\n}\n\n// =======================================================\n// CONVERSÃO HORAS -> HH:MM:SS\n// =======================================================\nfunction hoursToHHMMSS(hours) {\n  const totalSeconds = Math.round(hours * 3600);\n  const h = Math.floor(totalSeconds / 3600);\n  const m = Math.floor((totalSeconds % 3600) / 60);\n  const s = totalSeconds % 60;\n  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;\n}\n\n// =======================================================\n// LÓGICA ORIGINAL (MANTIDA)\n// =======================================================\nfunction lastStatusChangeISO(issue) {\n  const histories = issue?.changelog?.histories || [];\n  for (let i = histories.length - 1; i >= 0; i--) {\n    const h = histories[i];\n    const items = h?.items || [];\n    const changed = items.some(it => String(it?.field || '').toLowerCase() === 'status');\n    if (changed) {\n      const d = new Date(h.created);\n      return isNaN(d) ? h.created : d.toISOString();\n    }\n  }\n  const fallback = issue?.fields?.statuscategorychangedate;\n  if (!fallback) return '';\n  const d2 = new Date(fallback);\n  return isNaN(d2) ? String(fallback) : d2.toISOString();\n}\n\nfunction diffDays(dateIso) {\n  if (!dateIso) return '';\n  const d = new Date(dateIso);\n  if (isNaN(d)) return '';\n  const now = new Date();\n  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());\n  const base = new Date(d.getFullYear(), d.getMonth(), d.getDate());\n  const diff = Math.floor((today.getTime() - base.getTime()) / (1000 * 60 * 60 * 24));\n  return diff < 0 ? '0' : String(diff);\n}\n\n// =======================================================\n// PROCESSAMENTO FINAL\n// =======================================================\nconst inputItems = $input.all();\n\nreturn inputItems.map(item => {\n  const issue = item.json;\n  const statusChangedIso = lastStatusChangeISO(issue);\n  \n  const timeData = calculateTimeInStatuses(issue);\n\n  return {\n    json: {\n      key: issue.key,\n      Status_mudou_em: statusChangedIso,\n      Tempo_no_status_atual_dias: diffDays(statusChangedIso),\n      Historico_Completo_Dias: timeData.historicoTexto,\n      Horas_por_status: Object.fromEntries(\n        Object.entries(timeData.hoursByStatus)\n          .map(([st, h]) => [st, hoursToHHMMSS(h)])\n      )\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        1712
+      ],
+      "id": "bbd5f9ef-ee99-4d49-9b21-aeefbc18ce80",
+      "name": "Code Extrator Datas2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "key",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -304,
+        1856
+      ],
+      "id": "f0eca414-ca84-423b-a68b-9b25d51f9516",
+      "name": "Merge sprint"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2.1,
+      "position": [
+        176,
+        2080
+      ],
+      "id": "469afbe5-42c1-4758-83a3-73b4909dcbad",
+      "name": "Merge Sprint + Done5"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2.1,
+      "position": [
+        400,
+        1696
+      ],
+      "id": "94b1bc0b-df86-4b18-9acd-bfc9e5fcabc3",
+      "name": "Merge All Data5"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"Origem\": \"DONE_SEMANA\",\n  \"Chave do jira\": \"{{ $json.key }}\",\n  \"Resumo\": \"{{ ($json.fields.summary || '').replace(/\"/g, '\\\\\"') }}\",\n  \"Responsável\": \"{{ $json.fields.assignee && $json.fields.assignee.displayName ? $json.fields.assignee.displayName.replace(/\"/g, '\\\\\"') : 'Sem responsável' }}\",\n  \"Status\": \"{{ $json.fields.status && $json.fields.status.name ? $json.fields.status.name : 'Sem status' }}\",\n\n  \"Status mudou em\": \"{{ (() => { \n    const f = $json.fields || {};\n    const v = f.statuscategorychangedate;\n    if (!v) return '';\n    const d = new Date(v);\n    return isNaN(d) ? String(v) : d.toISOString();\n  })() }}\",\n\n  \"Tempo no status atual\": \"\",\n  \"Histórico de Tempo\": \"\",\n\n  \"Tipo de atividade\": \"{{ $json.fields.customfield_10460 && $json.fields.customfield_10460.value ? $json.fields.customfield_10460.value : 'Sustentação' }}\",\n  \"Prioridade\": \"{{ $json.fields.priority && $json.fields.priority.name ? $json.fields.priority.name : '' }}\",\n  \"Matriz de priorização\": \"{{ $json.fields.customfield_10835 && $json.fields.customfield_10835.value ? $json.fields.customfield_10835.value : $json.fields.customfield_10835 }}\",\n  \"Score atribuído\": \"{{ $json.fields.customfield_10868 ? $json.fields.customfield_10868 : '' }}\",\n  \"Componente\": \"{{ $json.fields.components && $json.fields.components.length > 0 ? $json.fields.components[0].name : 'Sem componente' }}\",\n\n  \"Sprint\": \"{{ (() => {\n    const f = $json.fields;\n    const s = f.customfield_10020;\n    if (!s || !Array.isArray(s) || !s.length) return '';\n    return (s[0].name || '').replace(/\"/g, '\\\\\"');\n  })() }}\",\n\n  \"Início do atendimento\": \"{{ (() => { \n    const f = $json.fields;\n    const v = f.customfield_10015 || f.created;\n    if (!v) return '';\n    const d = new Date(v);\n    if (isNaN(d)) return v;\n    const dd = String(d.getDate()).padStart(2,'0');\n    const mm = String(d.getMonth()+1).padStart(2,'0');\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })() }}\",\n\n  \"Data conclusão\": \"{{ (() => { \n    const f = $json.fields;\n    const v = f.resolutiondate || f.statuscategorychangedate;\n    if (!v) return '';\n    const d = new Date(v);\n    if (isNaN(d)) return v;\n    const dd = String(d.getDate()).padStart(2,'0');\n    const mm = String(d.getMonth()+1).padStart(2,'0');\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })() }}\",\n\n  \"Prazo limite\": \"{{ (() => {\n    const f = $json.fields;\n    const v = f.duedate;\n    if (!v) return '';\n    const d = new Date(v);\n    if (isNaN(d)) return v;\n    const dd = String(d.getDate()).padStart(2,'0');\n    const mm = String(d.getMonth()+1).padStart(2,'0');\n    const yyyy = d.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  })() }}\",\n\n\"Histórico de Tempo\": {{ JSON.stringify($json[\"Historico_Completo_Dias\"] ?? \"\") }},\n\n\"Horas por status\": {{ JSON.stringify((() => {\n  const h = $json[\"Horas_por_status\"];\n  if (!h || typeof h !== \"object\") return \"\";\n  return Object.entries(h)\n    .map(([st, val]) => `${st}: ${val}`)\n    .join(\" | \");\n})()) }}\n\n\n\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -48,
+        2096
+      ],
+      "id": "0d52364e-7285-4746-bc7d-cb2b2a63637e",
+      "name": "Normaliza concluídos6",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "options": {
+          "jql": "statusCategory = Done AND statusCategoryChangedDate >= startOfWeek() AND statusCategoryChangedDate <= endOfWeek() AND status != Cancelado AND project = DX ORDER BY resolutiondate DESC"
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        2080
+      ],
+      "id": "e9c368fb-4d27-4966-b206-7648d98d682e",
+      "name": "Busca concluídos semana atual6",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1248,
+        1872
+      ],
+      "id": "f459a815-ea0f-42db-a443-f98e0f1d6efb",
+      "name": "POR COMPONENTE"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: É o gatilho agendado que inicia todo o processo.\n\nRegra de Negócio:\n\nO fluxo roda automaticamente de Segunda a Sexta-feira, às 08:00 da manhã.\n\nEle dispara as três linhas de busca simultaneamente (Sprint, Backlog e Concluídos).",
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1360,
+        1664
+      ],
+      "typeVersion": 1,
+      "id": "8f40cab5-ccb5-4c8b-81a3-c3a1e5eeae94",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Conecta no Jira e busca os cards que estão sendo trabalhados no momento.\n\nRegra de Negócio:\n\nProjeto: DX.\n\nEstado: A sprint deve estar Aberta (Active).\n\nStatus: Não pode estar \"Done\" (Concluído).\n\nObjetivo: Pegar o que está em andamento ou a fazer na sprint corrente.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        1696
+      ],
+      "typeVersion": 1,
+      "id": "685a926a-7be7-4643-9717-1cc1eb2b5cb6",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Faz uma consulta técnica na API do Jira para pegar o histórico de alterações de cada card encontrado.\n\nRegra de Negócio: Busca especificamente as mudanças de status e datas de criação para calcular tempos de permanência.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -768,
+        1536
+      ],
+      "typeVersion": 1,
+      "id": "d6f0edb1-9448-4d45-927a-d1149e8e94f8",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Processa o histórico bruto vindo do nó anterior (JavaScript).\n\nRegra de Negócio:\n\nCalcula quantos dias o card ficou em cada status (Ex: 5 dias em Backlog, 2 dias em Dev).\n\nIdentifica a data exata da última mudança de status.\n\nGera o texto formatado: \"Backlog: Xd | Em andamento: Yd\".",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -560,
+        1536
+      ],
+      "typeVersion": 1,
+      "id": "695acf6e-5ae4-467f-a850-1abc6ba2aeb6",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Busca o que foi entregue recentemente para gerar métricas de produtividade.\n\nRegra de Negócio:\n\nProjeto: DX.\n\nStatus: Categoria deve ser Done (Concluído).\n\nData: O card deve ter sido concluído entre o início e o fim da semana atual.\n\nExclui status \"Cancelado\".",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        2272
+      ],
+      "typeVersion": 1,
+      "id": "c42accb1-e103-4dc5-8acb-c82c153ff4ae",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Busca itens que estão na fila de espera.\n\nRegra de Negócio:\n\nProjeto: DX.\n\nStatus: Não pode estar \"Done\".\n\nSprint: Deve estar Vazio OU Não estar em uma sprint aberta.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        1280
+      ],
+      "typeVersion": 1,
+      "id": "9a04b935-2415-42c4-acda-6c83c0cd6cce",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Idêntico ao da Ramificação A. Busca o histórico de alterações dos cards do backlog.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -784,
+        1104
+      ],
+      "typeVersion": 1,
+      "id": "13fd14e6-b194-48c6-b8d7-c420cac13ab4",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Idêntico ao da Ramificação A. Calcula tempo em cada status para os itens do backlog.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -560,
+        1088
+      ],
+      "typeVersion": 1,
+      "id": "c5620dba-0af3-403a-be0c-304f1ac594cf",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Une os dados do card do backlog com seus cálculos de tempo.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -336,
+        1264
+      ],
+      "typeVersion": 1,
+      "id": "8fcb6021-2f13-413b-bdaa-101777cf5456",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Padroniza os dados do backlog.\n\nRegra de Negócio:\n\nDefine a Origem como \"BACKLOG_GERAL\".\n\nAplica as mesmas regras de formatação de datas e tratamento de nulos que a ramificação de Sprint.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -64,
+        1280
+      ],
+      "typeVersion": 1,
+      "id": "56226e2f-35e5-4df3-9a18-9654da66868f",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Pega o resultado anterior e junta com a lista de \"Backlog Geral\". Agora, todos os dados estão em uma única lista.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        368,
+        1520
+      ],
+      "typeVersion": 1,
+      "id": "13c88656-ae1a-4a37-8acf-0a908c86185b",
+      "name": "Sticky Note10"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: É o cérebro do relatório. Executa um script complexo para gerar o HTML do e-mail.\n\nRegras de Negócio Importantes:\n\nFiltragem por Componente: O script itera sobre uma lista fixa de componentes (PreOne, Telecobrança, Portal, Barramento). Ele gera um relatório separado para cada um.\n\nDestinatários Dinâmicos: Define quem recebe o e-mail com base no componente (Ex: PreOne vai para uma lista específica de e-mails, Portal vai para outra).\n\nCategorização Visual:\n\nSepara os itens em tabelas: \"Sprint Atual\", \"Visão do Backlog Geral\" e \"Em Atraso\".\n\nCalcula KPIs (Total Sprint, A Fazer, Em Andamento, Concluídos).\n\nGera a tabela de \"Entregas por Profissional\" (quem entregou o que na semana).\n\nRegra de Atraso (Late): Verifica se a data atual passou do Prazo limite. Se sim, destaca em vermelho.\n\nEstilização: Aplica as cores da marca (Azul Profundo, Rosa, Verde) e gera o HTML responsivo.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        672,
+        1520
+      ],
+      "typeVersion": 1,
+      "id": "25a77978-409b-4d5d-a2d4-119cac27019e",
+      "name": "Sticky Note11"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Envia o e-mail final via Gmail.\n\nRegra de Negócio:\n\nPara: Lista de e-mails definida no nó anterior (baseada no componente).\n\nAssunto: \"Status Report [Nome do Componente] - [Data de Hoje]\".\n\nCorpo: O HTML gerado pelo script.\n\nPossui mecanismo de Retry (tenta novamente se falhar).",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1568,
+        1024
+      ],
+      "typeVersion": 1,
+      "id": "453c8d6d-612a-46db-a0f8-7b8eae0e1c22",
+      "name": "Sticky Note12"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Une as informações do card (título, responsável) com os cálculos de datas feitos no nó anterior.\n\nRegra de Negócio: Combina os dados usando a \"Key\" (Chave do Jira) como identificador único.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -336,
+        1680
+      ],
+      "typeVersion": 1,
+      "id": "8fec9839-db85-4a4e-8063-9dd10fcf69b1",
+      "name": "Sticky Note13"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Padroniza e limpa os dados para o formato final.\n\nRegra de Negócio:\n\nDefine a Origem como \"SPRINT\".\n\nTrata campos vazios (Ex: se não tiver responsável, escreve \"Sem responsável\").\n\nFormata datas para o padrão brasileiro (dd-mm-yyyy).\n\nMapeia os campos personalizados da Matriz de Priorização e Score.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        1680
+      ],
+      "typeVersion": 1,
+      "id": "ec5db031-2d87-4212-a5b8-d8c43fc96764",
+      "name": "Sticky Note14"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Padroniza os dados dos itens concluídos.\n\nRegra de Negócio:\n\nDefine a Origem como \"DONE_SEMANA\".\n\nPrepara a data de conclusão para exibição no relatório.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        2240
+      ],
+      "typeVersion": 1,
+      "id": "0409f8b4-0235-4c7a-945b-d811bebc67b9",
+      "name": "Sticky Note15"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Junta a lista de \"Sprint Atual\" com a lista de \"Concluídos na Semana\".",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        160,
+        2224
+      ],
+      "typeVersion": 1,
+      "id": "8f6d7a88-b47a-41d8-ba1b-abda2a90e830",
+      "name": "Sticky Note16"
+    },
+    {
+      "parameters": {
+        "content": "IDs Mapeados:\n\ncustomfield_10460: Tipo de atividade\n\ncustomfield_10835: Matriz de priorização\n\ncustomfield_10868: Score atribuído\n\ncustomfield_10020: Sprint\n\ncustomfield_10015: Início do atendimento",
+        "width": 352
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1856,
+        2208
+      ],
+      "typeVersion": 1,
+      "id": "d0c88704-e058-47c9-93bf-77819f8e1a4b",
+      "name": "Sticky Note17"
+    },
+    {
+      "parameters": {
+        "content": "1. Objetivo Principal\nEste fluxo automatiza a geração e o envio de relatórios diários de acompanhamento (\"Status Report\") baseados em cards do Jira. Ele elimina a necessidade de coleta manual de dados, oferecendo uma visão unificada sobre o andamento da Sprint, a saúde do Backlog e a produtividade da equipe, segmentada por componentes de software.\n\n2. Como Funciona (O Processo)\nO fluxo roda automaticamente de segunda a sexta-feira às 08:00 e segue 4 etapas macro:\n\nExtração de Dados (Jira): O sistema consulta simultaneamente três fontes de dados no projeto 'DX':\n\nSprint Atual: O que está sendo trabalhado agora.\n\nBacklog Geral: O que está na fila de espera (excluindo itens em sprint).\n\nConcluídos na Semana: O que foi entregue desde a última segunda-feira até o momento.\n\nEnriquecimento e Cálculo:\n\nAnalisa o histórico de alterações (Changelog) de cada card para calcular quanto tempo (em dias) ele permaneceu em cada status (simulando a lógica de aging de \"sticky notes\").\n\nCalcula o atraso (SLA) comparando a data atual com o prazo limite.\n\nPadroniza dados de campos personalizados (Matriz de Priorização e Score).\n\nConsolidação e Segmentação:\n\nUnifica todos os dados em uma única lista.\n\nSepara as informações por Componente (ex: PreOne, Portal, Telecobrança, Barramento).\n\nGeração e Envio (E-mail):\n\nCria um HTML visual e responsivo com tabelas, badges de status e KPIs.\n\nEnvia o relatório por e-mail apenas para os destinatários pertinentes a cada componente.\n\n3. O Que o Relatório Entrega (Estrutura do E-mail)\nO e-mail final recebido pela equipe contém:\n\nKPIs de Topo: Resumo gráfico com total de itens na sprint, itens a fazer, em andamento e concluídos.\n\nSprint Atual: Lista detalhada das atividades em andamento, incluindo responsável, score da matriz e tempo decorrido.\n\nEntregas da Semana: Tabela de produtividade mostrando o que cada colaborador entregou em cada dia da semana.\n\nVisão do Backlog: Gráficos de volume por status e idade dos cards (para identificar gargalos/itens estagnados).\n\nAlertas de Atraso: Seção dedicada a itens que ultrapassaram o prazo limite, ordenados pela gravidade do atraso.\n\n4. Tecnologias e Regras Chave\nPlataforma: n8n.\n\nIntegrações: Jira Software Cloud (API v3), Gmail (OAuth2).\n\nCampos Críticos: O fluxo depende dos campos personalizados de Matriz de Priorização e Score Atribuído para ordenar a importância das tarefas.\n\nLógica de Cores: Segue o Brandguide da empresa-demo (Azul Profundo, Rosa, Verde) para facilitar a leitura visual.\n\n5. Valor Gerado\nTransparência: Todos sabem o que está sendo feito e o que está travado.\n\nFoco na Prioridade: O relatório destaca o \"Score\", garantindo que a equipe trabalhe nos itens de maior valor da matriz.\n\nRedução de Ruído: Cada time recebe apenas os dados do seu componente, evitando sobrecarga de informações irrelevantes.",
+        "height": 816,
+        "width": 352,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1856,
+        1360
+      ],
+      "typeVersion": 1,
+      "id": "eebeae65-e183-4e9b-9986-da57d0ff40cf",
+      "name": "Sticky Note18"
+    },
+    {
+      "parameters": {
+        "url": "={{`https://sua-empresa.atlassian.net/rest/api/3/issue/${$json.key}?expand=changelog&fields=status,statuscategorychangedate,created`}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -672,
+        2240
+      ],
+      "id": "3a46d2dd-fdc6-4117-a8bf-9ed4388772e8",
+      "name": "Get changelog2",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Unnamed credential 3"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =======================================================\n// CALCULA TEMPO POR STATUS (BASE EM HORAS)\n// =======================================================\nfunction calculateTimeInStatuses(issue) {\n  const histories = issue?.changelog?.histories || [];\n  const createdDate = new Date(issue.fields.created);\n\n  // Mapeia mudanças de status\n  const changes = [];\n  histories.forEach(h => {\n    const item = (h.items || []).find(i => String(i.field).toLowerCase() === 'status');\n    if (item) {\n      changes.push({\n        date: new Date(h.created),\n        from: item.fromString,\n        to: item.toString\n      });\n    }\n  });\n\n  // Ordena cronologicamente\n  changes.sort((a, b) => a.date - b.date);\n\n  const durationsMs = {};\n  let lastTime = createdDate.getTime();\n  let currentStatus = changes.length > 0 \n    ? changes[0].from \n    : (issue.fields?.status?.name || 'Unknown');\n\n  // Calcula tempo entre transições\n  changes.forEach(change => {\n    const changeTime = change.date.getTime();\n    const diffMs = changeTime - lastTime;\n\n    durationsMs[currentStatus] = (durationsMs[currentStatus] || 0) + diffMs;\n\n    currentStatus = change.to;\n    lastTime = changeTime;\n  });\n\n  // Tempo do último status até agora\n  const now = new Date().getTime();\n  const diffMs = now - lastTime;\n  durationsMs[currentStatus] = (durationsMs[currentStatus] || 0) + diffMs;\n\n  // Converte para horas\n  const durationsHours = {};\n  Object.entries(durationsMs).forEach(([st, ms]) => {\n    durationsHours[st] = ms / (1000 * 60 * 60);\n  });\n\n  // Texto para visualização (em dias)\n  const historicoTexto = Object.entries(durationsHours)\n    .sort((a, b) => b[1] - a[1])\n    .map(([st, hours]) => `${st}: ${(hours / 24).toFixed(1)}d`)\n    .join(' | ');\n\n  return {\n    hoursByStatus: durationsHours,   // DADO ANALÍTICO (para KPI)\n    historicoTexto                  // DADO VISUAL (para relatório)\n  };\n}\n\n// =======================================================\n// LÓGICA ORIGINAL (MANTIDA)\n// =======================================================\nfunction lastStatusChangeISO(issue) {\n  const histories = issue?.changelog?.histories || [];\n  for (let i = histories.length - 1; i >= 0; i--) {\n    const h = histories[i];\n    const items = h?.items || [];\n    const changed = items.some(it => String(it?.field || '').toLowerCase() === 'status');\n    if (changed) {\n      const d = new Date(h.created);\n      return isNaN(d) ? h.created : d.toISOString();\n    }\n  }\n  const fallback = issue?.fields?.statuscategorychangedate;\n  if (!fallback) return '';\n  const d2 = new Date(fallback);\n  return isNaN(d2) ? String(fallback) : d2.toISOString();\n}\n\nfunction diffDays(dateIso) {\n  if (!dateIso) return '';\n  const d = new Date(dateIso);\n  if (isNaN(d)) return '';\n  const now = new Date();\n  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());\n  const base = new Date(d.getFullYear(), d.getMonth(), d.getDate());\n  const diff = Math.floor((today.getTime() - base.getTime()) / (1000 * 60 * 60 * 24));\n  return diff < 0 ? '0' : String(diff);\n}\n\nfunction hoursToHHMMSS(hours) {\n  const totalSeconds = Math.round(hours * 3600);\n  const h = Math.floor(totalSeconds / 3600);\n  const m = Math.floor((totalSeconds % 3600) / 60);\n  const s = totalSeconds % 60;\n  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;\n}\n\n// =======================================================\n// PROCESSAMENTO FINAL\n// =======================================================\nconst inputItems = $input.all();\n\nreturn inputItems.map(item => {\n  const issue = item.json;\n  const statusChangedIso = lastStatusChangeISO(issue);\n  \n  const timeData = calculateTimeInStatuses(issue);\n\n  return {\n  json: {\n    key: issue.key,\n    Status_mudou_em: statusChangedIso,\n    Tempo_no_status_atual_dias: diffDays(statusChangedIso),\n    Historico_Completo_Dias: timeData.historicoTexto,\n    Horas_por_status: Object.fromEntries(\n      Object.entries(timeData.hoursByStatus)\n        .map(([st, h]) => [st, hoursToHHMMSS(h)])\n    )\n  }\n};\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        2224
+      ],
+      "id": "eaa300e4-e559-42b3-8210-67cd034733ce",
+      "name": "Code Extrator Datas1"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "key",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -256,
+        2096
+      ],
+      "id": "5593f875-10f5-49e9-aec5-96e07e22fb66",
+      "name": "Merge sprint1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.component }}",
+                    "rightValue": "PreOne",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "2daac6fc-e5d0-4e88-a774-b2734d9cadca"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Preone"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "0592af34-edae-4a2c-bea4-191e94e8d1aa",
+                    "leftValue": "={{ $json.component }}",
+                    "rightValue": "Barramento",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Barramento"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "08da0d27-a773-40d2-af85-9bc3a7ac60bc",
+                    "leftValue": "={{ $json.component }}",
+                    "rightValue": "Files",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Files"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b9a7e32b-851d-458f-98bb-f86d7d9c9ddc",
+                    "leftValue": "={{ $json.component }}",
+                    "rightValue": "Telecobrança",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Telecobrança"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "f73b88c6-6c04-447c-8d3f-59ca9ba36624",
+                    "leftValue": "={{ $json.component }}",
+                    "rightValue": "Portal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Portal"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e0593fe0-6498-4f67-a679-ecb5573249ec",
+                    "leftValue": "={{ $json.component }}",
+                    "rightValue": "Implantação AD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Implantação AD"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1328,
+        1616
+      ],
+      "id": "8bfe456a-b701-42dc-9826-ff87a7f6cae7",
+      "name": "Switch",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "sendTo": "=gerente.projeto@empresa-demo.com.br, analista.01@empresa-demo.com.br, analista.02@empresa-demo.com.br, tech.lead@empresa-demo.com.br, dev.senior.01@empresa-demo.com.br, dev.senior.02@empresa-demo.com.br, po.01@empresa-demo.com.br, dev.pleno.01@empresa-demo.com.br, dev.pleno.02@empresa-demo.com.br, coordenador@empresa-demo.com.br, qa.01@empresa-demo.com.br, devops.01@empresa-demo.com.br, dev.junior.01@empresa-demo.com.br, dev.junior.02@empresa-demo.com.br, designer.01@empresa-demo.com.br, diretor@empresa-demo.com.br, infra.01@empresa-demo.com.br, dev.pleno.03@empresa-demo.com.br, analista.03@empresa-demo.com.br, rh.01@empresa-demo.com.br, squad.dev@empresa-demo.com.br",
+        "subject": "={{ $json.subject }} - {{ $now.format('dd/MM/yyyy') }}",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        1232
+      ],
+      "id": "a9ceb457-936f-4ace-9845-887fad98f0fe",
+      "name": "Dispara e-mail | Preone",
+      "webhookId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "automacao@empresa-demo.com.br"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=gerente.projeto@empresa-demo.com.br, analista.01@empresa-demo.com.br, analista.02@empresa-demo.com.br, tech.lead@empresa-demo.com.br, dev.senior.01@empresa-demo.com.br, qa.01@empresa-demo.com.br, devops.01@empresa-demo.com.br, dev.junior.01@empresa-demo.com.br, dev.junior.02@empresa-demo.com.br, dev.senior.02@empresa-demo.com.br, po.01@empresa-demo.com.br, coordenador@empresa-demo.com.br, consultor.01@parceiro-demo.com.br, consultor.02@parceiro-demo.com.br, consultor.03@parceiro-demo.com.br, designer.01@empresa-demo.com.br, diretor@empresa-demo.com.br, infra.01@empresa-demo.com.br, dev.pleno.03@empresa-demo.com.br, analista.03@empresa-demo.com.br, rh.01@empresa-demo.com.br, dev.senior.03@empresa-demo.com.br , squad.dev@empresa-demo.com.br",
+        "subject": "={{ $json.subject }} - {{ $now.format('dd/MM/yyyy') }}",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        1424
+      ],
+      "id": "0495780c-4b58-4cbf-be84-dd59bf316926",
+      "name": "Dispara e-mail | Barramento",
+      "webhookId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "automacao@empresa-demo.com.br"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=gerente.projeto@empresa-demo.com.br, analista.01@empresa-demo.com.br, analista.02@empresa-demo.com.br, tech.lead@empresa-demo.com.br, dev.senior.01@empresa-demo.com.br, qa.01@empresa-demo.com.br, devops.01@empresa-demo.com.br, dev.junior.01@empresa-demo.com.br, dev.junior.02@empresa-demo.com.br, dev.senior.02@empresa-demo.com.br, po.01@empresa-demo.com.br, coordenador@empresa-demo.com.br, dev.pleno.04@empresa-demo.com.br, dev.pleno.05@empresa-demo.com.br, dev.junior.03@empresa-demo.com.br, designer.01@empresa-demo.com.br, diretor@empresa-demo.com.br, infra.01@empresa-demo.com.br, dev.pleno.03@empresa-demo.com.br, analista.03@empresa-demo.com.br, rh.01@empresa-demo.com.br, dev.junior.04@empresa-demo.com.br, squad.dev@empresa-demo.com.br",
+        "subject": "={{ $json.subject }} - {{ $now.format('dd/MM/yyyy') }}",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        1632
+      ],
+      "id": "51d5f8c9-f578-4621-8266-a925128f85b8",
+      "name": "Dispara e-mail | Files",
+      "webhookId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "automacao@empresa-demo.com.br"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=gerente.projeto@empresa-demo.com.br, analista.01@empresa-demo.com.br, analista.02@empresa-demo.com.br, tech.lead@empresa-demo.com.br, dev.senior.01@empresa-demo.com.br, dev.senior.02@empresa-demo.com.br, po.01@empresa-demo.com.br, coordenador@empresa-demo.com.br, qa.01@empresa-demo.com.br, devops.01@empresa-demo.com.br, dev.junior.01@empresa-demo.com.br, dev.junior.02@empresa-demo.com.br, consultor.03@parceiro-demo.com.br, consultor.04@parceiro-demo.com.br, designer.01@empresa-demo.com.br, diretor@empresa-demo.com.br, infra.01@empresa-demo.com.br, dev.pleno.03@empresa-demo.com.br, analista.03@empresa-demo.com.br, rh.01@empresa-demo.com.br, squad.dev@empresa-demo.com.br",
+        "subject": "={{ $json.subject }} - {{ $now.format('dd/MM/yyyy') }}",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        1824
+      ],
+      "id": "ea214245-9583-48ed-9a15-683b36699a70",
+      "name": "Dispara e-mail | Telecobrança",
+      "webhookId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "automacao@empresa-demo.com.br"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=gerente.projeto@empresa-demo.com.br, analista.01@empresa-demo.com.br, analista.02@empresa-demo.com.br, tech.lead@empresa-demo.com.br, dev.senior.01@empresa-demo.com.br, dev.senior.02@empresa-demo.com.br, qa.01@empresa-demo.com.br, devops.01@empresa-demo.com.br, dev.junior.01@empresa-demo.com.br, dev.junior.02@empresa-demo.com.br, po.01@empresa-demo.com.br, consultor.04@parceiro-demo.com.br, coordenador@empresa-demo.com.br, designer.01@empresa-demo.com.br, diretor@empresa-demo.com.br, infra.01@empresa-demo.com.br, dev.pleno.03@empresa-demo.com.br, analista.03@empresa-demo.com.br, rh.01@empresa-demo.com.br, squad.dev@empresa-demo.com.br, squad.dev@empresa-demo.com.br",
+        "subject": "={{ $json.subject }} - {{ $now.format('dd/MM/yyyy') }}",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        2032
+      ],
+      "id": "1bef1ff3-8a96-4352-88c8-be2c78fea2af",
+      "name": "Dispara e-mail | Portal",
+      "webhookId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "automacao@empresa-demo.com.br"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- CONFIGURAÇÃO DE IMAGEM (LOGO) ---\nconst LOGO_BASE64 = 'x';\n\n// --- CONFIGURAÇÃO DE CORES (Brandguide empresa-demo) ---\nconst COLORS = {\n    primaryDeep: '#0120EB',      // Azul Profundo (Marca Principal)\n    primary: '#3559EB',          // Azul Primário\n    primaryLight: '#3DB7F4',     // Azul Claro/Cyan\n    textDeep: '#243A83',         // Azul Escuro (Texto)\n    accentPink: '#FE70BD',       // Rosa\n    accentGreen: '#40EB4F',      // Verde\n    accentGreenDark: '#0B6B2E',  // Verde Escuro (Legibilidade)\n    accentYellow: '#F2F24B',     // Amarelo\n    accentYellowDark: '#B38B00', // Amarelo Escuro (Legibilidade)\n    accentGrey: '#CCCCCC',\n    pageBg: '#F5F7FD',           // Fundo da Página\n    cardBg: '#FFFFFF',\n    border: '#E0E6F8',\n    tableHeader: '#0120EB',\n    mutedText: '#6E7CA0'\n};\n\nconst JIRA_BASE_URL = 'https://sua-empresa.atlassian.net/browse/';\n\n// --- COMPONENTES (Somente os 4 que terão relatório) ---\nconst COMPONENTS = [\n    'PreOne',\n    'Telecobrança',\n    'Portal',\n    'Barramento',\n    'Files',\n    'Implantação AD'\n];\n\n// --- HELPERS (Datas e Cálculos) ---\nfunction getSafeDate() {\n    try {\n        const dtf = new Intl.DateTimeFormat('pt-BR', {\n            dateStyle: 'short',\n            timeStyle: 'short',\n            timeZone: 'America/Sao_Paulo'\n        });\n        return dtf.format(new Date());\n    } catch (e) {\n        return 'Data não disponível';\n    }\n}\n\nfunction hoursToHHMMSS(hours) {\n    if (!hours || hours <= 0) return '00:00:00';\n    const totalSeconds = Math.round(hours * 3600);\n    const h = Math.floor(totalSeconds / 3600);\n    const m = Math.floor((totalSeconds % 3600) / 60);\n    const s = totalSeconds % 60;\n    return [\n        String(h).padStart(2, '0'),\n        String(m).padStart(2, '0'),\n        String(s).padStart(2, '0')\n    ].join(':');\n}\n\nfunction hoursToBusinessDays(hours, hoursPerDay = 24) {\n    if (!hours || hours <= 0) return '0.0';\n    const days = hours / hoursPerDay;\n    return days.toFixed(1); // 1 casa é ideal para leitura gerencial\n}\n\nfunction parseDdMmYyyy(str) {\n    if (!str || typeof str !== 'string') return null;\n    const m = /^(\\d{2})-(\\d{2})-(\\d{4})/.exec(str.trim());\n    if (!m) return null;\n    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));\n}\n\nfunction daysDiffFloor(a, b) {\n    const da = new Date(a.getFullYear(), a.getMonth(), a.getDate());\n    const db = new Date(b.getFullYear(), b.getMonth(), b.getDate());\n    return Math.floor((da.getTime() - db.getTime()) / (86400000));\n}\n\nfunction isLate(prazoStr, statusStr) {\n    const st = String(statusStr || '').toLowerCase();\n    if (st.includes('conclu')) return false;\n    const d = parseDdMmYyyy(prazoStr);\n    if (!d) return false;\n    const now = new Date();\n    return new Date(d.toDateString()) < new Date(now.toDateString());\n}\n\nfunction lateDays(prazoStr) {\n    const d = parseDdMmYyyy(prazoStr);\n    if (!d) return '0';\n    const diff = daysDiffFloor(new Date(), d);\n    return diff > 0 ? String(diff) : '0';\n}\n\nfunction rankTipo(tipoRaw) {\n    const t = String(tipoRaw || '').toLowerCase();\n    if (t.includes('implant')) return 1;\n    if (t.includes('susten')) return 2;\n    return 3;\n}\n\nfunction toAscii(str) {\n    return String(str || '')\n        .normalize('NFD')\n        .replace(/[\\u0300-\\u036f]/g, '');\n}\n\n// --- MAPEAMENTO DE STATUS ---\nfunction isNewStatus(s) {\n    const st = String(s || '').toLowerCase();\n    return st.includes('refinamento') ||\n        st.includes('to do') ||\n        st.includes('backlog') ||\n        st.includes('pronto para retomada');\n}\n\nfunction isAguardandoStatus(s) {\n    const st = String(s || '').toLowerCase();\n    return st.includes('aguarda');\n}\n\nfunction isInProgress(s) {\n    return !isNewStatus(s) && !isAguardandoStatus(s);\n}\n\nfunction tempoDesdeAbertura(dateStr) {\n    const dStart = parseDdMmYyyy(dateStr);\n    if (!dStart) return { dias: '' };\n    const now = new Date();\n    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());\n    const diff = today.getTime() - new Date(dStart.getFullYear(), dStart.getMonth(), dStart.getDate()).getTime();\n    if (diff < 0) return { dias: '0.0' };\n    const dias = diff / (1000 * 60 * 60 * 24);\n    return { dias: dias.toFixed(1) };\n}\n\nfunction normOrigem(s) {\n    return String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');\n}\n\nfunction normComponent(s) {\n    return String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase();\n}\n\nfunction parseAnyDate(str) {\n    if (!str) return null;\n    const d1 = parseDdMmYyyy(String(str));\n    if (d1) return d1;\n    const d2 = new Date(String(str));\n    return isNaN(d2.getTime()) ? null : d2;\n}\n\nfunction tempoNoStatusAtualDias(dateStr) {\n    const d = parseAnyDate(dateStr);\n    if (!d) return '';\n    return String(daysDiffFloor(new Date(), d));\n}\n\n// =======================================================\n// ⏱️ PARSER DE HORAS POR STATUS\n// =======================================================\nfunction parseHorasToMap(str) {\n    const map = {};\n    if (!str || str === '-') return map;\n\n    const parts = String(str).split(' | ');\n\n    parts.forEach(p => {\n        const match = p.match(/^(.*?):\\s*(\\d{1,3}):(\\d{2}):(\\d{2})$/);\n        if (!match) return;\n\n        const rawStatus = match[1];\n        const h = Number(match[2]);\n        const m = Number(match[3]);\n        const s = Number(match[4]);\n\n        if ([h, m, s].some(v => isNaN(v))) return;\n\n        const hours = h + (m / 60) + (s / 3600);\n\n        map[rawStatus.trim().toLowerCase()] =\n            (map[rawStatus.trim().toLowerCase()] || 0) + hours;\n    });\n\n    return map;\n}\n\nfunction sumHorasFromMap(map, keywords) {\n    let sum = 0;\n    for (const [st, val] of Object.entries(map)) {\n        if (keywords.some(k => st.includes(k))) sum += val;\n    }\n    return sum;\n}\n\nfunction extractTempoStatus(row) {\n    const hMap = parseHorasToMap(row.horasStatus);\n    return {\n        backlog: sumHorasFromMap(hMap, ['backlog', 'to do', 'refinamento', 'refinement', 'pronto', 'analise']),\n        aguardando: sumHorasFromMap(hMap, ['aguarda']),\n        execucao: sumHorasFromMap(hMap, ['andamento', 'progress', 'implantação', 'sustentação'])\n    };\n}\n\n// --- ESTILOS VISUAIS ---\nconst FONT_FAMILY = \"font-family: 'Lato', Helvetica, Arial, sans-serif;\";\nconst TITLE_FONT = \"font-family: 'Poppins', Helvetica, Arial, sans-serif;\";\n\nfunction badgeTipo(tipo) {\n    const t = String(tipo || 'Geral').toLowerCase();\n    const bg = t.includes('implant') ?\n        `linear-gradient(90deg, ${COLORS.primaryDeep}, ${COLORS.primary})` :\n        `linear-gradient(90deg, ${COLORS.primary}, ${COLORS.primaryLight})`;\n    return `<span style=\"background:${bg}; color:#FFFFFF; padding:4px 10px; border-radius:12px; font-size:9px; font-weight:700; text-transform:uppercase;\">${escapeHtml(tipo || 'Geral')}</span>`;\n}\n\nfunction statusBadge(status) {\n  const raw = String(status || '');\n  const s = raw.toLowerCase();\n\n  let bg = '#E6FFFA',\n      fg = '#008A4B',\n      border = '#B3FCE2';\n\n  // 🔴 Aguarda Informações\n  if (s.includes('aguarda') && s.includes('inform')) {\n    bg = '#FFE9EC';\n    fg = '#C62828';\n    border = '#F5B5BB';\n  }\n\n  // 🟡 Aguarda Homologação\n  else if (s.includes('aguarda') && s.includes('homolog')) {\n    bg = '#FFF8D6';\n    fg = '#B38B00';\n    border = '#F2E6A2';\n  }\n\n  // ⚪ Backlog (AGORA CINZA)\n  else if (s.includes('backlog') || s.includes('to do') || s.includes('refinamento')) {\n    bg = '#F2F4F7';\n    fg = '#6E7CA0';\n    border = '#D9DFEA';\n  }\n\n  // 🔵 Pronto para Retomada (AZUL CLARO DO BACKLOG ANTIGO)\n  else if (s.includes('retomada')) {\n    bg = '#EAF2FF';\n    fg = COLORS.primary;\n    border = '#C7D8FF';\n  }\n\n  // 🟢 Concluído\n  else if (s.includes('conclu')) {\n    bg = '#E8FFF0';\n    fg = '#0B6B2E';\n    border = '#BFF2CF';\n  }\n\n  // Outros novos\n  else if (isNewStatus(s)) {\n    bg = '#F0F4FF';\n    fg = COLORS.textDeep;\n    border = '#DCE4FF';\n  }\n\n  return `\n    <span style=\"\n      display:inline-block;\n      padding:3px 8px;\n      border-radius:20px;\n      font-size:9px;\n      font-weight:700;\n      background:${bg};\n      color:${fg};\n      border:1px solid ${border};\n      white-space:nowrap;\">\n      ${escapeHtml(raw || 'Sem status')}\n    </span>`;\n}\n\n\n\nfunction escapeHtml(str) {\n    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\n// --- TABELAS ---\nfunction buildTableRows(rowList, showHistory) {\n    if (!rowList || rowList.length === 0) return '';\n    let body = '';\n    rowList.forEach((r, i) => {\n        const bg = i % 2 === 0 ? '#FFFFFF' : '#FAFBFF';\n        const link = `<a href=\"${JIRA_BASE_URL}${r.key}\" style=\"color:${COLORS.primary}; font-weight:700; text-decoration:none;\" target=\"_blank\">${r.key}</a>`;\n        const colPrazo = r.prazoLimite || '-';\n        let historyCols = '';\n        if (showHistory) {\n            const hMap = parseHorasToMap(r.horasStatus);\n            const getSumDays = (keywords) => {\n                let sum = 0;\n                for (const [st, val] of Object.entries(hMap)) {\n                    if (keywords.some(k => st.includes(k))) sum += val;\n                }\n                return sum;\n            };\n            const vBacklog = getSumDays(['backlog', 'to do', 'refinamento', 'refinement', 'pronto', 'analise']);\n            const vWait = getSumDays(['aguarda']);\n            const vExec = getSumDays(['andamento', 'progress', 'implantação', 'sustentação']);\n            const total = vBacklog + vWait + vExec;\n            const fmtCell = (val, total) => {\n                if (!val || val <= 0) return '-';\n                const time = hoursToHHMMSS(val);\n                const days = hoursToBusinessDays(val);\n                const pct = total > 0 ? Math.round((val / total) * 100) : 0;\n                return `<div style=\"line-height:1.3;\">\n                    <div style=\"font-weight:700;\">${time}</div>\n                    <div style=\"font-size:9px; color:${COLORS.mutedText}; font-weight:600;\">\n                        ${days} d (${pct}%)\n                    </div>\n                </div>`;\n            };\n            const tBacklog = fmtCell(vBacklog, total);\n            const tWait = fmtCell(vWait, total);\n            const tExec = fmtCell(vExec, total);\n            historyCols = `<td style=\"padding:8px 5px; text-align:center; font-size:10px; color:#555; background:${i % 2 === 0 ? '#f9f9f9' : '#f0f4ff'}\">${tBacklog}</td>\n                <td style=\"padding:8px 5px; text-align:center; font-size:10px; color:#555;\">${tWait}</td>\n                <td style=\"padding:8px 5px; text-align:center; font-size:10px; color:#008A4B; font-weight:700; background:${i % 2 === 0 ? '#f9f9f9' : '#f0f4ff'}\">${tExec}</td>`;\n        }\n        body += `<tr style=\"background:${bg}; border-bottom:1px solid ${COLORS.border};\">\n            <td style=\"padding:8px 5px;\">${link}</td>\n            <td style=\"padding:8px 5px; color:${COLORS.textDeep}; font-size:11px;\">${escapeHtml(r.summary)}</td>\n            <td style=\"padding:8px 5px;\">${badgeTipo(r.tipo)}</td>\n            <td style=\"padding:8px 5px; font-size:10px; color:${COLORS.textDeep}; font-weight:600;\">${escapeHtml(r.matriz)}</td>\n            <td style=\"padding:8px 5px; font-size:10px; text-align:center;\">${escapeHtml(r.score)}</td>\n            <td style=\"padding:8px 5px; font-size:10px;\">${escapeHtml(r.assignee)}</td>\n            <td style=\"padding:8px 5px;\">${statusBadge(r.status)}</td>\n            <td style=\"padding:8px 5px; font-size:10px; white-space:nowrap;\">${escapeHtml(r.inicio)}</td>\n            <td style=\"padding:8px 5px; font-size:10px; white-space:nowrap;\">${escapeHtml(colPrazo)}</td>\n            ${historyCols}\n        </tr>`;\n    });\n    return body;\n}\n\nfunction buildSection(title, list, showHistory) {\n    if (!list.length) return '';\n    let headerHtml = '';\n    const labelPrazo = 'Limite';\n    if (showHistory) {\n        headerHtml = `<thead>\n            <tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF;\">\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Chave</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle; width:20%;\">Resumo</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Tipo</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Matriz</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:center; vertical-align:middle;\">Score</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Responsável</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Status</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Início</th>\n                <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">${labelPrazo}</th>\n                <th colspan=\"3\" style=\"padding:8px; text-align:center; border-bottom:1px solid rgba(255,255,255,0.2);\">Tempo em cada status (horas)</th>\n            </tr>\n            <tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF; font-size:9px; text-transform:uppercase;\">\n                <th style=\"padding:6px; text-align:center;\">Backlog</th>\n                <th style=\"padding:6px; text-align:center;\">Aguardando</th>\n                <th style=\"padding:6px; text-align:center;\">Em andamento</th>\n            </tr>\n        </thead>`;\n    } else {\n        headerHtml = `<thead>\n            <tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF;\">\n                <th style=\"padding:10px 5px; text-align:left;\">Chave</th>\n                <th style=\"padding:10px 5px; text-align:left; width:25%;\">Resumo</th>\n                <th style=\"padding:10px 5px; text-align:left;\">Tipo</th>\n                <th style=\"padding:10px 5px; text-align:left;\">Matriz</th>\n                <th style=\"padding:10px 5px; text-align:center;\">Score</th>\n                <th style=\"padding:10px 5px; text-align:left;\">Resp.</th>\n                <th style=\"padding:10px 5px; text-align:left;\">Status</th>\n                <th style=\"padding:10px 5px; text-align:left;\">Início</th>\n                <th style=\"padding:10px 5px; text-align:left;\">${labelPrazo}</th>\n            </tr>\n        </thead>`;\n    }\n    return `<section style=\"margin:24px 0;\">\n        <h3 style=\"${TITLE_FONT} font-size:14px; color:${COLORS.primaryDeep}; font-weight:700; text-transform:uppercase;\">${escapeHtml(title)}</h3>\n        <div style=\"overflow-x:auto; border-radius:12px; border:1px solid ${COLORS.border}; background:#FFFFFF; box-shadow:0 4px 10px rgba(0,0,0,0.03);\">\n            <table cellspacing=\"0\" style=\"width:100%; border-collapse:collapse; font-size:11px; ${FONT_FAMILY}\">\n                ${headerHtml}\n                <tbody>${buildTableRows(list, showHistory)}</tbody>\n            </table>\n        </div>\n    </section>`;\n}\n\nfunction buildLateSection(list) {\n    if (!list.length) return '';\n    const enriched = list.map(r => ({\n        ...r,\n        late: parseInt(lateDays(r.prazoLimite)) || 0\n    })).sort((a, b) => b.late - a.late);\n    const now = new Date();\n    let v1 = 0, v2 = 0, v3 = 0;\n    enriched.forEach(r => {\n        const diff = daysDiffFloor(now, parseDdMmYyyy(r.prazoLimite));\n        if (diff === 1) v1++;\n        else if (diff <= 7) v2++;\n        else v3++;\n    });\n    const kpis = [\n        { l: 'Total Atrasado', v: list.length, bg: COLORS.primaryDeep },\n        { l: 'Vencido Ontem', v: v1, bg: COLORS.primary },\n        { l: '2-7 Dias', v: v2, bg: COLORS.primaryLight },\n        { l: '8+ Dias', v: v3, bg: COLORS.accentPink }\n    ].map(k => `<div style=\"flex:1; min-width:100px; margin:4px; padding:10px; border-radius:12px; background:${k.bg}; color:#FFF; text-align:center; box-shadow:0 2px 5px rgba(0,0,0,0.1);\">\n        <div style=\"font-size:9px; font-weight:700; text-transform:uppercase;\">${k.l}</div>\n        <div style=\"font-size:20px; font-weight:700;\">${k.v}</div>\n    </div>`).join('');\n    const rows = enriched.map((r, i) => {\n        const bg = i % 2 === 0 ? '#FFFFFF' : '#FAFBFF';\n        const link = `<a href=\"${JIRA_BASE_URL}${r.key}\" style=\"color:${COLORS.primary}; font-weight:700; text-decoration:none;\" target=\"_blank\">${r.key}</a>`;\n        const hMap = parseHorasToMap(r.horasStatus);\n        const getSumDays = (keywords) => {\n            let sum = 0;\n            for (const [st, val] of Object.entries(hMap)) {\n                if (keywords.some(k => st.includes(k))) sum += val;\n            }\n            return sum; // agora é horas decimais\n        };\n        const vBacklog = getSumDays(['backlog', 'to do', 'refinamento', 'refinement', 'pronto', 'analise']);\n        const vWait = getSumDays(['aguarda']);\n        const vExec = getSumDays(['andamento', 'progress', 'implantação', 'sustentação']);\n        const total = vBacklog + vWait + vExec;\n        const fmtCell = (val, total) => {\n            if (!val || val <= 0) return '-';\n            const time = hoursToHHMMSS(val);\n            const days = hoursToBusinessDays(val);\n            const pct = total > 0 ? Math.round((val / total) * 100) : 0;\n            return `<div style=\"line-height:1.3;\">\n                <div style=\"font-weight:700;\">${time}</div>\n                <div style=\"font-size:9px; color:${COLORS.mutedText}; font-weight:600;\">\n                    ${days} d (${pct}%)\n                </div>\n            </div>`;\n        };\n        const tBacklog = fmtCell(vBacklog, total);\n        const tWait = fmtCell(vWait, total);\n        const tExec = fmtCell(vExec, total);\n        return `<tr style=\"background:${bg}; border-bottom:1px solid ${COLORS.border};\">\n            <td style=\"padding:8px 5px;\">${link}</td>\n            <td style=\"padding:8px 5px; color:${COLORS.textDeep}; font-size:11px;\">${escapeHtml(r.summary)}</td>\n            <td style=\"padding:8px 5px;\">${badgeTipo(r.tipo)}</td>\n            <td style=\"padding:8px 5px; font-size:10px;\">${escapeHtml(r.assignee)}</td>\n            <td style=\"padding:8px 5px;\">${statusBadge(r.status)}</td>\n            <td style=\"padding:8px 5px; font-size:10px; white-space:nowrap;\">${escapeHtml(r.prazoLimite || '-')}</td>\n            <td style=\"padding:8px 5px; text-align:center; font-weight:800; color:${COLORS.accentPink};\">${r.late}</td>\n            <td style=\"padding:8px 5px; text-align:center; font-size:10px; color:#555; background:${i % 2 === 0 ? '#f9f9f9' : '#f0f4ff'}\">${tBacklog}</td>\n            <td style=\"padding:8px 5px; text-align:center; font-size:10px; color:#555;\">${tWait}</td>\n            <td style=\"padding:8px 5px; text-align:center; font-size:10px; color:#008A4B; font-weight:700; background:${i % 2 === 0 ? '#f9f9f9' : '#f0f4ff'}\">${tExec}</td>\n        </tr>`;\n    }).join('');\n    return `<div style=\"margin-top:32px; background:#FFF5F8; padding:25px; border-radius:20px; border:1px dashed ${COLORS.accentPink};\">\n        <h2 style=\"${TITLE_FONT} font-size:18px; color:${COLORS.textDeep}; margin-bottom:10px;\">3. Em Atraso</h2>\n        <div style=\"display:flex; flex-wrap:wrap; margin-bottom:20px;\">${kpis}</div>\n        <div style=\"overflow-x:auto; border-radius:12px; border:1px solid ${COLORS.border}; background:#FFF;\">\n            <table cellspacing=\"0\" style=\"width:100%; border-collapse:collapse; font-size:12px; ${FONT_FAMILY}\">\n                <thead>\n                    <tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF;\">\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Chave</th>\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle; width:20%;\">Resumo</th>\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Tipo</th>\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Resp.</th>\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Status</th>\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:left; vertical-align:middle;\">Limite</th>\n                        <th rowspan=\"2\" style=\"padding:10px 5px; text-align:center; vertical-align:middle;\">Atraso (d)</th>\n                        <th colspan=\"3\" style=\"padding:8px; text-align:center; border-bottom:1px solid rgba(255,255,255,0.2);\">Tempo em cada status (horas)</th>\n                    </tr>\n                    <tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF; font-size:9px; text-transform:uppercase;\">\n                        <th style=\"padding:6px; text-align:center;\">Backlog</th>\n                        <th style=\"padding:6px; text-align:center;\">Aguardando</th>\n                        <th style=\"padding:6px; text-align:center;\">Em andamento</th>\n                    </tr>\n                </thead>\n                <tbody>${rows}</tbody>\n            </table>\n        </div>\n    </div>`;\n}\n\nconst logoHtml = (LOGO_BASE64 && String(LOGO_BASE64).trim()) ?\n    `<img src=\"${LOGO_BASE64}\" alt=\"empresa-demo\" style=\"max-height:50px; width:auto; display:block; margin-bottom:5px;\">` :\n    '';\n\nconst preheaderHtml = `<div style=\"display:none!important; visibility:hidden; opacity:0; color:transparent; mso-hide:all; font-size:1px; line-height:1px; max-height:0; max-width:0; overflow:hidden;\">\n    Relatório gerado automaticamente. Não responder. Dúvidas? automacao@empresa-demo.com.br\n</div>\n<div style=\"display:none!important; visibility:hidden; opacity:0; color:transparent; mso-hide:all; font-size:1px; line-height:1px; max-height:0; max-width:0; overflow:hidden;\">\n    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n</div>`;\n\nfunction renderAreaMacroSection(areaName, rows) {\n    if (!rows || !rows.length) return '';\n    let sumBack = 0, sumWait = 0, sumExec = 0;\n    rows.forEach(r => {\n        const t = extractTempoStatus(r);\n        sumBack += t.backlog;\n        sumWait += t.aguardando;\n        sumExec += t.execucao;\n    });\n    const total = sumBack + sumWait + sumExec || 1;\n    const pct = v => Math.round((v / total) * 100);\n    const top3 = (field) => [...rows]\n        .map(r => ({ ...r, ...extractTempoStatus(r) }))\n        .sort((a, b) => b[field] - a[field])\n        .slice(0, 3)\n        .filter(r => r[field] > 0);\n    const renderTopTable = (title, list, color) => {\n        if (!list.length) return '';\n        return `<table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse; font-size:11px; margin-bottom:16px; border:1px solid ${COLORS.border};\">\n            <thead>\n                <tr style=\"background:${color}; color:#FFFFFF;\">\n                    <th colspan=\"3\" style=\"text-align:left;\">${escapeHtml(title)}</th>\n                </tr>\n            </thead>\n            <tbody>\n                ${list.map(r => `<tr>\n                    <td><a href=\"${JIRA_BASE_URL}${r.key}\" target=\"_blank\" style=\"color:${COLORS.primary}; font-weight:700;\">${r.key}</a></td>\n                    <td>${escapeHtml(r.summary)}</td>\n                    <td style=\"text-align:center; font-weight:700;\">${Math.round(r[fieldName(title)])} h</td>\n                </tr>`).join('')}\n            </tbody>\n        </table>`;\n    };\n    const fieldName = (title) => title.includes('andamento') ? 'execucao' : title.includes('aguardando') ? 'aguardando' : 'backlog';\n    return `<section style=\"margin:40px 0;\">\n        <h2 style=\"${TITLE_FONT} font-size:18px; color:${COLORS.primaryDeep};\">\n            Área: ${escapeHtml(areaName)}\n        </h2>\n        <!-- CARDS -->\n        <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-bottom:20px;\">\n            <tr>\n                <td><b>${rows.length}</b><br><span style=\"font-size:11px;color:${COLORS.mutedText};\">Chamados</span></td>\n                <td><b>${pct(sumExec)}%</b><br><span style=\"font-size:11px;color:${COLORS.mutedText};\">Execução</span></td>\n                <td><b>${pct(sumBack + sumWait)}%</b><br><span style=\"font-size:11px;color:${COLORS.mutedText};\">Fora Execução</span></td>\n            </tr>\n        </table>\n        <!-- TABELA TEMPO MÉDIO -->\n        <table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse; font-size:11px; border:1px solid ${COLORS.border}; margin-bottom:20px;\">\n            <thead>\n                <tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF;\">\n                    <th>Backlog</th>\n                    <th>Aguardando</th>\n                    <th>Em andamento</th>\n                </tr>\n            </thead>\n            <tbody>\n                <tr style=\"text-align:center;\">\n                    <td>${hoursToHHMMSS(sumBack / rows.length)}</td>\n                    <td>${hoursToHHMMSS(sumWait / rows.length)}</td>\n                    <td>${hoursToHHMMSS(sumExec / rows.length)}</td>\n                    <td>${Math.round(sumWait / rows.length)} h</td>\n                    <td>${Math.round(sumExec / rows.length)} h</td>\n                </tr>\n            </tbody>\n        </table>\n        ${renderTopTable('Top 3 – Mais tempo em andamento', top3('execucao'), COLORS.accentGreen)}\n        ${renderTopTable('Top 3 – Mais tempo aguardando', top3('aguardando'), COLORS.accentPink)}\n        ${renderTopTable('Top 3 – Mais tempo em backlog', top3('backlog'), COLORS.accentYellow)}\n    </section>`;\n}\n\nfunction generateHtmlForComponent(componentName, inputItems) {\n    // --- LISTAS GLOBAIS ---\n    const rowsSprint = [];\n    const rowsDoneSemana = []; // Contém TUDO que foi feito na semana\n    const rowsBacklog = [];\n    const rowsLate = [];\n\n    // =======================================================\n    // 📊 VISÃO MACRO POR ÁREA (AGRUPAMENTO)\n    // =======================================================\n    const areaMap = {};\n    [...rowsSprint, ...rowsBacklog, ...rowsDoneSemana].forEach(r => {\n        const area = r.componente || 'Indefinida';\n        if (!areaMap[area]) areaMap[area] = [];\n        areaMap[area].push(r);\n    });\n\n    const sprintKeys = new Set();\n    const backlogKeys = new Set();\n    const doneSemanaKeys = new Set();\n    const lateKeys = new Set();\n\n    for (const item of inputItems) {\n        const j = item.json || {};\n        const key = j['Chave do jira'] || j['key'] || '';\n        if (!key) continue;\n\n        let responsavel = j['Responsável'] || 'Sem responsável';\n        if (String(responsavel).includes('Gerente de Projeto')) responsavel = 'Triagem IA';\n\n        const origem = normOrigem(j['Origem'] || '');\n        const base = {\n            componente: j['Componente'] || 'Sem componente',\n            origem: origem,\n            key: key,\n            summary: j['Resumo'] || 'Sem título',\n            assignee: responsavel,\n            status: j['Status'] || '',\n            tipo: j['Tipo de atividade'] || 'Geral',\n            prioridade: j['Prioridade'] || 'Normal',\n            matriz: j['Matriz de priorização'] || '-',\n            score: j['Score atribuído'] || '-',\n            sprint: j['Sprint'] || '-',\n            inicio: j['Início do atendimento'] || '-',\n            dataConclusao: j['Data conclusão'] || '',\n            tempoDias: j['Tempo desde o início (dias)'] || '',\n            prazoLimite: j['Prazo limite'] || '-',\n            rank: rankTipo(j['Tipo de atividade']),\n            statusMudouEm: j['Status mudou em'] || j['statuscategorychangedate'] || '',\n            tempoStatusDias: j['Tempo no status atual'] || '',\n            horasStatus: j['Horas por status'] || '-'\n        };\n\n        if (!base.tempoStatusDias && base.statusMudouEm) {\n            base.tempoStatusDias = tempoNoStatusAtualDias(base.statusMudouEm);\n        }\n\n        const statusLower = String(base.status || '').toLowerCase();\n        const isConcluido = statusLower.includes('conclu') || statusLower.includes('done');\n\n        // --- 1. LÓGICA DE SPRINT ---\n        if (origem === 'SPRINT' || origem === 'SPRINT_ATUAL') {\n            if (!sprintKeys.has(key)) {\n                rowsSprint.push(base);\n                sprintKeys.add(key);\n            }\n        }\n\n        // --- 2. LÓGICA DE DONE SEMANA ---\n        if (origem === 'DONE_SEMANA' || (isConcluido && (origem === 'SPRINT' || origem === 'SPRINT_ATUAL'))) {\n            if (!doneSemanaKeys.has(key)) {\n                rowsDoneSemana.push(base);\n                doneSemanaKeys.add(key);\n            }\n        }\n\n        // --- 3. LÓGICA DE BACKLOG ---\n        const isInSprint = (origem === 'SPRINT' || origem === 'SPRINT_ATUAL');\n        const isDoneOnly = (origem === 'DONE_SEMANA');\n        if (origem === 'BACKLOG_GERAL' || (!isInSprint && !isDoneOnly)) {\n            if (!backlogKeys.has(key) && !sprintKeys.has(key)) {\n                const t = tempoDesdeAbertura(base.inicio);\n                if (!base.tempoDias) base.tempoDias = t.dias;\n                rowsBacklog.push(base);\n                backlogKeys.add(key);\n            }\n        }\n\n        // --- 4. LÓGICA DE ATRASADOS ---\n        if (isLate(base.prazoLimite, base.status)) {\n            if (!lateKeys.has(key)) {\n                rowsLate.push(base);\n                lateKeys.add(key);\n            }\n        }\n    }\n\n    // --- ORDENAÇÕES ---\n    rowsBacklog.sort((a, b) => {\n        if (a.rank !== b.rank) return a.rank - b.rank;\n        return String(a.status || '').localeCompare(String(b.status || ''));\n    });\n\n    rowsLate.sort((a, b) => {\n        const da = parseDdMmYyyy(a.prazoLimite);\n        const db = parseDdMmYyyy(b.prazoLimite);\n        const ta = da ? da.getTime() : Infinity;\n        const tb = db ? db.getTime() : Infinity;\n        if (ta !== tb) return ta - tb;\n        return String(a.status || '').localeCompare(String(b.status || ''));\n    });\n\n    // =======================================================\n    // 📅 DEFINIÇÃO DA SEMANA (OBRIGATÓRIO VIR ANTES)\n    // =======================================================\n    const weeklyCounts = { seg: 0, ter: 0, qua: 0, qui: 0, sex: 0, sab: 0, dom: 0 };\n    const now = new Date();\n    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());\n    const diffToMonday = (today.getDay() + 6) % 7;\n    const monday = new Date(today);\n    monday.setDate(today.getDate() - diffToMonday);\n    monday.setHours(0, 0, 0, 0);\n    const nextMonday = new Date(monday);\n    nextMonday.setDate(monday.getDate() + 7);\n\n  const rowsDoneThisWeek = rowsDoneSemana.filter(r => {\n    let d = parseDdMmYyyy(r.dataConclusao);\n    if (!d) d = parseAnyDate(r.statusMudouEm);\n    if (!d) return false;\n    return d >= monday && d < nextMonday;\n});\n    // =======================================================\n    // 📈 EFICIÊNCIA DA SEMANA (ÚNICO CÁLCULO CORRETO)\n    // =======================================================\n    let totalExecHoursSemana = 0;\n    const execHoursByAssignee = {};\n\n    rowsDoneThisWeek.forEach(r => {\n        let d = parseDdMmYyyy(r.dataConclusao);\n        if (!d) d = parseAnyDate(r.statusMudouEm);\n\n\n        const hMap = parseHorasToMap(r.horasStatus);\n        const exec = sumHorasFromMap(hMap, [\n            'andamento', 'progress', 'implantação', 'sustentação'\n        ]);\n      \n        totalExecHoursSemana += exec;\n        const assignee = r.assignee || 'Sem responsável';\n        execHoursByAssignee[assignee] = (execHoursByAssignee[assignee] || 0) + exec;\n\n        const wd = d.getDay();\n        if (wd === 0) weeklyCounts.dom++;\n        else if (wd === 1) weeklyCounts.seg++;\n        else if (wd === 2) weeklyCounts.ter++;\n        else if (wd === 3) weeklyCounts.qua++;\n        else if (wd === 4) weeklyCounts.qui++;\n        else if (wd === 5) weeklyCounts.sex++;\n        else weeklyCounts.sab++;\n    });\n\n    const totalEntregasSemana = Object.values(weeklyCounts).reduce((a, b) => a + b, 0);\n    const avgHoursPerEntrega = totalEntregasSemana > 0 ? totalExecHoursSemana / totalEntregasSemana : 0;\n\n    // --- MATRIX POR RESPONSÁVEL ---\n    const matrix = {};\n    rowsDoneThisWeek.forEach(r => {\n        let d = parseDdMmYyyy(r.dataConclusao);\n        if (!d) d = parseAnyDate(r.statusMudouEm);\n        if (!d || d < monday || d >= nextMonday) return;\n\n        const assignee = r.assignee || 'Sem responsável';\n        if (!matrix[assignee]) matrix[assignee] = {\n            name: assignee,\n            seg: 0,\n            ter: 0,\n            qua: 0,\n            qui: 0,\n            sex: 0,\n            sab: 0,\n            dom: 0,\n            total: 0\n        };\n\n        const wd = d.getDay();\n        if (wd === 0) matrix[assignee].dom++;\n        else if (wd === 1) matrix[assignee].seg++;\n        else if (wd === 2) matrix[assignee].ter++;\n        else if (wd === 3) matrix[assignee].qua++;\n        else if (wd === 4) matrix[assignee].qui++;\n        else if (wd === 5) matrix[assignee].sex++;\n        else matrix[assignee].sab++;\n\n        matrix[assignee].total++;\n    });\n\n    const assigneeList = Object.values(matrix).sort((a, b) => b.total - a.total);\n    const grandTotal = assigneeList.reduce((acc, c) => acc + c.total, 0);\n    assigneeList.forEach(i => {\n        i.percent = grandTotal > 0 ? Math.round((i.total / grandTotal) * 100) + '%' : '0%';\n    });\n\n    // --- SEPARAÇÃO DAS LISTAS DE EXIBIÇÃO ---\n    const doneInSprintList = rowsDoneThisWeek.filter(r => r.sprint && r.sprint !== '-' && r.sprint.trim() !== '');\n    const doneOutsideSprintList = rowsDoneThisWeek.filter(r => !r.sprint || r.sprint === '-' || r.sprint.trim() === '');\n\n    // --- FUNIL DA SPRINT ---\n    let backlogC = 0;\n    let aguardandoC = 0;\n    let emAndamentoC = 0;\n\n    rowsSprint.forEach(r => {\n        const st = String(r.status || '').toLowerCase();\n        if (isAguardandoStatus(st)) aguardandoC++;\n        else if (isNewStatus(st)) backlogC++;\n        else emAndamentoC++;\n    });\n\n    const doneInSprintC = doneInSprintList.length;\n    const totalSprintScope = rowsSprint.length + doneInSprintC;\n\n    // ============================================================\n    // ✅ SUBSTITUIÇÃO DO SEU TOP SECTION (AGORA EM TABELA E-MAIL SAFE)\n    // + KPI EXTRA: % concluído\n    // ============================================================\n    const sprintCompletionPct = totalSprintScope > 0 ? Math.round((doneInSprintC / totalSprintScope) * 100) : 0;\n\n    function kpiCell({ label, value, bg, borderTop, valueColor, sub }) {\n        const top = borderTop ? `border-top:6px solid ${borderTop};` : '';\n        const border = bg === COLORS.primaryDeep ? 'border:1px solid rgba(255,255,255,0.18);' : `border:1px solid ${COLORS.border};`;\n        const shadow = bg === COLORS.primaryDeep ? 'box-shadow:0 4px 12px rgba(1,32,235,0.20);' : 'box-shadow:0 4px 10px rgba(0,0,0,0.03);';\n        return `<td width=\"33.33%\" style=\"padding:6px;\">\n            <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"${border} ${top} border-radius:12px; background:${bg}; ${shadow}\">\n                <tr>\n                    <td align=\"center\" style=\"height:110px; padding:0 10px;\">\n                        <div style=\"font-family:'Poppins', sans-serif; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:${bg === COLORS.primaryDeep ? '#FFFFFF' : COLORS.textDeep}; margin-bottom:6px;\">\n                            ${escapeHtml(label)}\n                        </div>\n                        <div style=\"font-family:'Poppins', sans-serif; font-size:28px; font-weight:700; line-height:1; color:${valueColor};\">\n                            ${escapeHtml(String(value))}\n                        </div>\n                        ${sub ? `<div style=\"margin-top:6px; font-size:11px; font-weight:700; color:${bg === COLORS.primaryDeep ? 'rgba(255,255,255,0.92)' : COLORS.mutedText};\">${escapeHtml(sub)}</div>` : ''}\n                    </td>\n                </tr>\n            </table>\n        </td>`;\n    }\n\n    const topSectionHtml = `<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:separate; border-spacing:0; margin-bottom:24px;\">\n        <tr>\n            <!-- KPIs -->\n            <td style=\"vertical-align:top; padding-right:14px;\">\n                <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:separate;\">\n                    <tr>\n                        ${kpiCell({ label: 'TOTAL SPRINT', value: totalSprintScope, bg: COLORS.primaryDeep, borderTop: null, valueColor: '#FFFFFF', sub: `${sprintCompletionPct}% concluído` })}\n                        ${kpiCell({ label: 'A FAZER', value: backlogC, bg: '#FFFFFF', borderTop: COLORS.primary, valueColor: COLORS.primary, sub: '' })}\n                        ${kpiCell({ label: 'EM ANDAMENTO', value: emAndamentoC, bg: '#FFFFFF', borderTop: COLORS.primaryLight, valueColor: COLORS.primaryLight, sub: '' })}\n                    </tr>\n                    <tr>\n                        ${kpiCell({ label: 'AGUARDANDO', value: aguardandoC, bg: '#FFFFFF', borderTop: COLORS.accentPink, valueColor: COLORS.accentPink, sub: '' })}\n                        ${kpiCell({ label: 'CONCLUÍDOS (SPRINT)', value: doneInSprintC, bg: '#FFFFFF', borderTop: COLORS.accentGreen, valueColor: COLORS.accentGreenDark, sub: '' })}\n                        ${kpiCell({ label: 'CONCLUÍDOS (TOTAL)', value: rowsDoneThisWeek.length, bg: '#FFFFFF', borderTop: COLORS.accentYellow, valueColor: COLORS.accentYellowDark, sub: '' })}\n                    </tr>\n                </table>\n            </td>\n            <!-- LADO DIREITO -->\n            <td width=\"300\" style=\"vertical-align:top;\">\n                <!-- ENTREGAS VISÃO DIA (SEMANA) -->\n                <table width=\"300\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-radius:12px; border:1px solid ${COLORS.border}; background:#FFFFFF; box-shadow:0 4px 12px rgba(0,0,0,0.05); overflow:hidden;\">\n                    <tr>\n                        <td style=\"background: linear-gradient(90deg, ${COLORS.primaryDeep}, ${COLORS.primary}); padding:12px 15px;\">\n                            <div style=\"${TITLE_FONT} font-size:11px; font-weight:700; text-transform:uppercase; color:#FFFFFF; letter-spacing:0.05em;\">\n                                ENTREGAS VISÃO DIA (SEMANA)\n                            </div>\n                        </td>\n                    </tr>\n                    <tr>\n                        <td>\n                            <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%; border-collapse:collapse; font-size:10px; ${FONT_FAMILY}\">\n                                <thead>\n                                    <tr style=\"background:#F0F2F8; color:${COLORS.textDeep};\">\n                                        <th style=\"padding:8px; text-align:center;\">Seg</th>\n                                        <th style=\"padding:8px; text-align:center;\">Ter</th>\n                                        <th style=\"padding:8px; text-align:center;\">Qua</th>\n                                        <th style=\"padding:8px; text-align:center;\">Qui</th>\n                                        <th style=\"padding:8px; text-align:center;\">Sex</th>\n                                        <th style=\"padding:8px; text-align:center;\">Sáb</th>\n                                        <th style=\"padding:8px; text-align:center;\">Dom</th>\n                                    </tr>\n                                </thead>\n                                <tbody>\n                                    <tr style=\"background:#FFFFFF; color:${COLORS.textDeep}; font-weight:700;\">\n                                        <td style=\"padding:10px 0; text-align:center; border-right:1px solid ${COLORS.border};\">${weeklyCounts.seg}</td>\n                                        <td style=\"padding:10px 0; text-align:center; border-right:1px solid ${COLORS.border};\">${weeklyCounts.ter}</td>\n                                        <td style=\"padding:10px 0; text-align:center; border-right:1px solid ${COLORS.border};\">${weeklyCounts.qua}</td>\n                                        <td style=\"padding:10px 0; text-align:center; border-right:1px solid ${COLORS.border};\">${weeklyCounts.qui}</td>\n                                        <td style=\"padding:10px 0; text-align:center; border-right:1px solid ${COLORS.border};\">${weeklyCounts.sex}</td>\n                                        <td style=\"padding:10px 0; text-align:center; border-right:1px solid ${COLORS.border};\">${weeklyCounts.sab}</td>\n                                        <td style=\"padding:10px 0; text-align:center;\">${weeklyCounts.dom}</td>\n                                    </tr>\n                                </tbody>\n                            </table>\n                        </td>\n                    </tr>\n                </table>\n            </td>\n        </tr>\n    </table>`;\n\n    // ============================================================\n    let assigneeRows = '';\n    assigneeList.forEach((a, i) => {\n        const bg = i % 2 === 0 ? '#FFFFFF' : '#FAFBFF';\n        const valStyle = a.total > 0 ? `font-weight:800; color:${COLORS.primary};` : `color:${COLORS.mutedText}; opacity:0.4;`;\n        assigneeRows += `<tr style=\"background:${bg}; text-align:center; border-bottom:1px solid ${COLORS.border};\">\n            <td style=\"padding:10px; text-align:left; border-right:1px solid ${COLORS.border}; font-weight:600; color:${COLORS.textDeep};\">${escapeHtml(a.name)}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.seg}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.ter}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.qua}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.qui}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.sex}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.sab}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; ${valStyle}\">${a.dom}</td>\n            <td style=\"padding:10px; border-right:1px solid ${COLORS.border}; font-weight:900; color:#FFFFFF; background:${COLORS.primary};\">${a.total}</td>\n            <td style=\"padding:10px; font-weight:800; color:${COLORS.textDeep}; background:#F0F2F8;\">${escapeHtml(a.percent)}</td>\n        </tr>`;\n    });\n\n    const assigneeTableHtml = assigneeRows ? `<section style=\"margin-top:24px; margin-bottom:24px;\">\n        <h3 style=\"${TITLE_FONT} font-size:14px; margin:0 0 8px 0; color:${COLORS.primaryDeep}; font-weight:700; text-transform:uppercase;\">Entregas por Profissional (Semana)</h3>\n        <div style=\"overflow-x:auto; border-radius:12px; border:1px solid ${COLORS.border}; background:#FFFFFF; box-shadow: 0 4px 10px rgba(0,0,0,0.03);\">\n            <table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%; border-collapse:collapse; font-size:11px; ${FONT_FAMILY}\">\n                <thead><tr style=\"background:${COLORS.tableHeader}; color:#FFFFFF;\">\n                    <th style=\"padding:10px; text-align:left; min-width:140px;\">Responsável</th>\n                    <th style=\"padding:10px;\">Seg</th><th style=\"padding:10px;\">Ter</th><th style=\"padding:10px;\">Qua</th><th style=\"padding:10px;\">Qui</th><th style=\"padding:10px;\">Sex</th><th style=\"padding:10px;\">Sáb</th><th style=\"padding:10px;\">Dom</th><th style=\"padding:10px;\">Total</th><th style=\"padding:10px;\">%</th>\n                </tr></thead>\n                <tbody>${assigneeRows}</tbody>\n            </table>\n        </div>\n    </section>` : '';\n\n    // --- BACKLOG STATS ---\n    const buckets = { '0-7 dias': 0, '8-14 dias': 0, '15-30 dias': 0, '31+ dias': 0 };\n    rowsBacklog.forEach(r => {\n        const d = parseFloat(r.tempoDias);\n        if (!isFinite(d)) return;\n        if (d <= 7) buckets['0-7 dias']++;\n        else if (d <= 14) buckets['8-14 dias']++;\n        else if (d <= 30) buckets['15-30 dias']++;\n        else buckets['31+ dias']++;\n    });\n\n    const maxBucketVal = Math.max(...Object.values(buckets)) || 1;\n\n    const backlogCounts = {};\n    rowsBacklog.forEach(r => {\n        const s = r.status || 'Sem status';\n        backlogCounts[s] = (backlogCounts[s] || 0) + 1;\n    });\n\n    const backlogCardsTop = Object.entries(backlogCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);\n\n    const backlogTrendHtml = Object.keys(buckets).map(k => {\n        const v = buckets[k];\n        const pct = Math.max(5, Math.round((v / maxBucketVal) * 100));\n        const isZero = v === 0;\n        const barColor = isZero ? '#E0E6F8' : (k.includes('0-7') ? COLORS.accentGreen : k.includes('8-14') ? COLORS.primaryLight : k.includes('15-30') ? COLORS.accentYellow : COLORS.accentPink);\n        return `<div style=\"display:flex; align-items:center; margin-bottom:10px; font-size:11px;\">\n            <div style=\"min-width:65px; color:${COLORS.textDeep}; font-weight:600; white-space:nowrap;\">${escapeHtml(k)}</div>\n            <div style=\"flex:1; margin:0 10px; height:8px; border-radius:999px; background:#F0F2F8; overflow:hidden;\">\n                <div style=\"height:100%; width:${isZero ? '0%' : (pct + '%')}; border-radius:999px; background:${barColor};\"></div>\n            </div>\n            <div style=\"min-width:20px; text-align:right; font-weight:800; color:${COLORS.primaryDeep};\">${v}</div>\n        </div>`;\n    }).join('');\n\n    const backlogStatsHtml = `<div style=\"flex:0 0 260px; padding:20px; border-radius:16px; border:1px solid ${COLORS.border}; background:#FFFFFF; margin:4px; box-shadow:0 4px 12px rgba(0,0,0,0.03);\">\n        <div style=\"display:flex; align-items:center; margin-bottom:15px; border-bottom:1px solid ${COLORS.border}; padding-bottom:10px;\">\n            <div style=\"${TITLE_FONT} font-size:12px; font-weight:700; text-transform:uppercase; color:${COLORS.primaryDeep};\">Idade dos Jiras</div>\n            <div style=\"margin-left:auto; font-size:9px; color:#3DB7F4; padding:2px 6px; border-radius:4px; font-weight:700;\">Total</div>\n        </div>\n        ${backlogTrendHtml}\n    </div>`;\n\n    const bgColors = [COLORS.primaryDeep, COLORS.primary, COLORS.accentPink, COLORS.primaryLight, COLORS.accentGreen, COLORS.accentYellow];\n\n    const backlogCardsHtml = `<div style=\"flex:1; min-width:300px;\">\n        <div style=\"${TITLE_FONT} font-size:14px; font-weight:700; text-transform:uppercase; color:${COLORS.primaryDeep}; margin-bottom:10px; padding-left:4px;\">Volume por Status</div>\n        <div style=\"display:flex; flex-wrap:wrap; margin:0 -4px;\">\n            ${backlogCardsTop.map(([k, v], i) => {\n        const bg = bgColors[i % bgColors.length];\n        const c = (bg === COLORS.accentYellow || bg === COLORS.accentGreen) ? COLORS.textDeep : '#FFFFFF';\n        return `<div style=\"flex:1; min-width:100px; margin:4px; border-radius:12px; background:${bg}; color:${c}; padding:15px 10px; text-align:center; box-shadow:0 2px 5px rgba(0,0,0,0.1);\">\n                    <div style=\"${TITLE_FONT} font-size:10px; text-transform:uppercase; font-weight:700; opacity:0.9;\">${escapeHtml(k)}</div>\n                    <div style=\"${TITLE_FONT} font-size:24px; font-weight:700; line-height:1.1; margin-top:4px;\">${v}</div>\n                </div>`;\n    }).join('')}\n        </div>\n    </div>`;\n\n    const lateSectionHtml = buildLateSection(rowsLate);\n    const generatedDate = getSafeDate();\n\n    const htmlReport = `<!DOCTYPE html>\n<html>\n<head>\n    <link href=\"https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=Poppins:wght@400;600;700&display=swap\" rel=\"stylesheet\">\n</head>\n<body style=\"margin:0; padding:0; background-color:${COLORS.pageBg}; ${FONT_FAMILY}\">\n    ${preheaderHtml}\n    <div style=\"background:${COLORS.pageBg}; padding:30px 0;\">\n        <main style=\"max-width:1100px; margin:0 auto; background:${COLORS.cardBg}; border-radius:24px; overflow:hidden; box-shadow: 0 10px 30px rgba(1, 32, 235, 0.08);\">\n            <header style=\"background: linear-gradient(135deg, ${COLORS.primaryDeep} 0%, ${COLORS.accentPink} 100%); padding:40px 40px 30px 40px; color:#FFFFFF;\">\n                <div style=\"display:flex; align-items:flex-end; width:100%;\">\n                    <div>\n                        ${logoHtml}\n                        <div style=\"font-family:'Lato', sans-serif; font-size:14px; font-weight:400; opacity:0.9; letter-spacing:0.05em; color:#FFFFFF;\">\n                            Status Report: ${escapeHtml(componentName)}\n                        </div>\n                    </div>\n                    <div style=\"margin-left:auto; padding-bottom: 5px;\">\n                        <div style=\"font-size:11px; opacity:0.9; font-weight:600; background:rgba(255,255,255,0.15); padding:4px 8px; border-radius:6px;\">\n                            Gerado em: ${escapeHtml(generatedDate)}\n                        </div>\n                    </div>\n                </div>\n            </header>\n\n            <div style=\"padding:40px;\">\n                <div style=\"margin-bottom:50px;\">\n                    <div style=\"display:flex; align-items:center; margin-bottom:20px;\">\n                        <div style=\"width:6px; height:24px; background:${COLORS.primary}; border-radius:4px; margin-right:10px;\"></div>\n                        <h2 style=\"${TITLE_FONT} font-size:20px; color:${COLORS.textDeep}; font-weight:700; margin:0;\">1. Sprint Atual</h2>\n                    </div>\n\n                    ${topSectionHtml}\n                    ${assigneeTableHtml}\n                    ${buildSection('Atividades na Sprint', rowsSprint, true)}\n                    ${buildSection('Atividades Concluídas (Na Sprint)', doneInSprintList, true)}\n                    ${buildSection('Entregas da Semana (Concluídos)', doneOutsideSprintList, true)}\n                    ${Object.entries(areaMap).map(([area, rows]) => renderAreaMacroSection(area, rows)).join('')}\n                </div>\n\n                <div style=\"background:#F8F9FC; padding:30px; border-radius:20px; border:1px dashed ${COLORS.border};\">\n                    <div style=\"display:flex; align-items:center; margin-bottom:10px;\">\n                        <div style=\"width:6px; height:24px; background:${COLORS.accentPink}; border-radius:4px; margin-right:10px;\"></div>\n                        <h2 style=\"${TITLE_FONT} font-size:20px; color:${COLORS.textDeep}; font-weight:700; margin:0;\">2. Visão do Backlog Geral</h2>\n                    </div>\n                    <p style=\"font-size:13px; color:${COLORS.mutedText}; margin-bottom:25px; margin-left:16px;\">Itens fora do escopo da sprint atual.</p>\n\n                    <div style=\"display:flex; flex-wrap:wrap; align-items:flex-start; gap:20px; margin-bottom:30px;\">\n                        ${backlogCardsHtml}\n                        ${backlogStatsHtml}\n                    </div>\n\n                    ${buildSection('Detalhamento do Backlog Geral', rowsBacklog, true)}\n                </div>\n\n                ${lateSectionHtml}\n\n                <footer style=\"margin-top:40px; border-top:1px solid ${COLORS.border}; padding-top:20px;\">\n                    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n                        <tr>\n                            <td align=\"left\" width=\"50%\" style=\"font-family:'Lato', sans-serif; font-size:11px; color:${COLORS.mutedText};\">\n                                Relatório gerado automaticamente via n8n\n                            </td>\n                            <td align=\"right\" width=\"50%\" style=\"font-family:'Lato', sans-serif; font-size:11px; color:${COLORS.mutedText};\">\n                                empresa-demo. tech, but people first.\n                            </td>\n                        </tr>\n                    </table>\n                </footer>\n            </div>\n        </main>\n    </div>\n</body>\n</html>`;\n\n    return htmlReport;\n}\n\n// --- EXECUÇÃO ---\nconst inputItemsAll = $input.all ? $input.all() : items;\nconst outputs = [];\n\nfor (const component of COMPONENTS) {\n    const filtered = inputItemsAll.filter((it) => {\n        const c = (it.json || {})['Componente'] || 'Sem componente';\n        return normComponent(c) === normComponent(component);\n    });\n\n    if (!filtered.length) continue;\n\n    const htmlReport = generateHtmlForComponent(component, filtered);\n    outputs.push({\n        json: {\n            component,\n            subject: `Status Report ${toAscii(component)}`,\n            htmlReport,\n            totalItems: filtered.length\n        }\n    });\n}\n\nreturn outputs;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        1696
+      ],
+      "id": "6ea7fc8f-6b5c-42c1-ae02-ece500224887",
+      "name": "Gera Relatorio Unificado1"
+    },
+    {
+      "parameters": {
+        "sendTo": "=gerente.projeto@empresa-demo.com.br, analista.01@empresa-demo.com.br, analista.02@empresa-demo.com.br, tech.lead@empresa-demo.com.br, dev.senior.01@empresa-demo.com.br, dev.senior.02@empresa-demo.com.br, qa.01@empresa-demo.com.br, devops.01@empresa-demo.com.br, dev.junior.01@empresa-demo.com.br, dev.junior.02@empresa-demo.com.br, po.01@empresa-demo.com.br, coordenador@empresa-demo.com.br, designer.01@empresa-demo.com.br, diretor@empresa-demo.com.br, infra.01@empresa-demo.com.br, analista.03@empresa-demo.com.br, analista.04@empresa-demo.com.br, rh.01@empresa-demo.com.br, dev.senior.03@empresa-demo.com.br , squad.dev@empresa-demo.com.br,dev.pleno.06@empresa-demo.com.br ",
+        "subject": "={{ $json.subject }} - {{ $now.format('dd/MM/yyyy') }}",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        2224
+      ],
+      "id": "977ec612-dd69-4969-bb95-75b5c0b757ec",
+      "name": "Dispara e-mail | Implantação AD",
+      "webhookId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Idêntico ao da Ramificação A. Busca o histórico de alterações dos cards do backlog.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -704,
+        2400
+      ],
+      "typeVersion": 1,
+      "id": "5b48d5ea-52e8-4084-887a-ca06ed3c4e2f",
+      "name": "Sticky Note19"
+    },
+    {
+      "parameters": {
+        "content": "O que ele faz: Idêntico ao da Ramificação A. Calcula tempo em cada status para os itens do backlog.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -480,
+        2384
+      ],
+      "typeVersion": 1,
+      "id": "1f547efc-bb8b-43c2-9dde-6bd8d283879a",
+      "name": "Sticky Note20"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "447be3dc-f08f-4431-a67e-1367d1460e2d",
+              "leftValue": "={{ $json.component }}",
+              "rightValue": "PreOne",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        1696
+      ],
+      "id": "b8b8aa55-961c-4eb0-9196-d9ac32b8d4d9",
+      "name": "If",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "sendTo": "gerente.projeto@empresa-demo.com.br",
+        "subject": "Teste - PreOne",
+        "message": "={{ $json.htmlReport }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        1680
+      ],
+      "id": "acf6e1f6-37bb-4a56-947a-231db56a4224",
+      "name": "Disparador",
+      "webhookId": "00000000-0000-0000-0000-000000000000",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "Nodes para testes, ativar somente quando for usar ",
+        "height": 256,
+        "width": 384,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        864,
+        1632
+      ],
+      "typeVersion": 1,
+      "id": "764db7e8-3fbc-4505-b43b-1949d49f013f",
+      "name": "Sticky Note21",
+      "disabled": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Normaliza sprint": {
+      "main": [
+        [
+          {
+            "node": "Merge Sprint + Done5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Busca backlog1": {
+      "main": [
+        [
+          {
+            "node": "Merge Backlog Enrichment (Join)1",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Get changelog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Busca sprint atual1": {
+      "main": [
+        [
+          {
+            "node": "Get changelog1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge sprint",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Normaliza backlog geral1": {
+      "main": [
+        [
+          {
+            "node": "Merge All Data5",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get changelog": {
+      "main": [
+        [
+          {
+            "node": "Code Extrator Datas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Extrator Datas": {
+      "main": [
+        [
+          {
+            "node": "Merge Backlog Enrichment (Join)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Backlog Enrichment (Join)1": {
+      "main": [
+        [
+          {
+            "node": "Normaliza backlog geral1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get changelog1": {
+      "main": [
+        [
+          {
+            "node": "Code Extrator Datas2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Extrator Datas2": {
+      "main": [
+        [
+          {
+            "node": "Merge sprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge sprint": {
+      "main": [
+        [
+          {
+            "node": "Normaliza sprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Sprint + Done5": {
+      "main": [
+        [
+          {
+            "node": "Merge All Data5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Data5": {
+      "main": [
+        [
+          {
+            "node": "Gera Relatorio Unificado1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normaliza concluídos6": {
+      "main": [
+        [
+          {
+            "node": "Merge Sprint + Done5",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Busca concluídos semana atual6": {
+      "main": [
+        [
+          {
+            "node": "Get changelog2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge sprint1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POR COMPONENTE": {
+      "main": [
+        [
+          {
+            "node": "Busca sprint atual1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Busca concluídos semana atual6",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Busca backlog1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get changelog2": {
+      "main": [
+        [
+          {
+            "node": "Code Extrator Datas1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Extrator Datas1": {
+      "main": [
+        [
+          {
+            "node": "Merge sprint1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge sprint1": {
+      "main": [
+        [
+          {
+            "node": "Normaliza concluídos6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Dispara e-mail | Preone",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispara e-mail | Barramento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispara e-mail | Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispara e-mail | Telecobrança",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispara e-mail | Portal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispara e-mail | Implantação AD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gera Relatorio Unificado1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Disparador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Disparador": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo",
+    "saveExecutionProgress": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": ""
+  },
+  "versionId": "00000000-0000-0000-0000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "xxxxxxxx-demo-instance-id"
+  },
+  "id": "demo-workflow-id",
+  "tags": []
+}

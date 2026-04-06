@@ -1,0 +1,516 @@
+{
+  "name": "Matriz de priorização automática - Portfolio Demo",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "/*****************************************************\n * MATRIZ DE PRIORIZAÇÃO DE JIRAS – NODE CODE (n8n)\n *\n * Objetivo:\n * Calcular um score de prioridade baseado em:\n * - Impacto financeiro (cliente / faturamento)\n * - Impacto operacional e criticidade\n * - Tipo de atividade\n * - Urgência de prazo\n * - Esforço necessário (como penalidade)\n *\n * O score final gera a categoria de prioridade:\n * Muito baixo | Baixo | Alto | Altíssimo | Impeditivo\n *****************************************************/\n\n\n/* ===================================================\n * TABELA DE PESOS POR CLIENTE (FATURAMENTO)\n *\n * Regra:\n * Quanto maior o cliente, maior o peso.\n * O nome será comparado por \"contém\" (includes),\n * permitindo variações como:\n * \"cliente_tier1_a variacao1\", \"cliente_tier1_a variacao2\", etc.\n * ===================================================*/\nconst pesos = [\n  { nome: \"cliente_tier1_a\", peso: 10 },\n  { nome: \"cliente_tier1_b\", peso: 10 },\n  { nome: \"cliente_tier1_c\", peso: 10 },\n  { nome: \"cliente_tier1_d\", peso: 10 },\n  { nome: \"cliente_tier1_e\", peso: 10 },\n  { nome: \"cliente_tier1_f\", peso: 10 },\n  { nome: \"cliente_tier1_g\", peso: 10 },\n  { nome: \"cliente_tier1_h\", peso: 10 },\n  { nome: \"cliente_tier2_a\", peso: 8 },\n  { nome: \"cliente_tier2_b\", peso: 8 },\n  { nome: \"cliente_tier2_c\", peso: 8 },\n  { nome: \"cliente_tier2_d\", peso: 8 },\n  { nome: \"cliente_tier3_a\", peso: 6 },\n  { nome: \"cliente_tier3_b\", peso: 5 },\n  { nome: \"cliente_tier3_c\", peso: 5 },\n  { nome: \"cliente_tier4_a\", peso: 4 },\n  { nome: \"cliente_tier4_b\", peso: 3 },\n  { nome: \"cliente_tier5_a\", peso: 2 },\n  { nome: \"cliente_tier5_b\", peso: 1 },\n  { nome: \"cliente_tier5_c\", peso: 1 },\n  { nome: \"cliente_tier5_d\", peso: 1 },\n];\n\n\n/* ===================================================\n * FUNÇÃO DE NORMALIZAÇÃO DE TEXTO\n *\n * O que faz:\n * - Converte para minúsculo\n * - Remove acentos\n * - Garante comparação consistente\n *\n * Exemplo:\n * \"Cliente Tier1 A\" -> \"cliente_tier1_a variacao2\"\n * ===================================================*/\nfunction normalize(text) {\n  return (text || \"\")\n    .toString()\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/g, \"\");\n}\n\n\n/* ===================================================\n * FUNÇÃO PARA CONVERTER CAMPOS TEXTUAIS EM NÚMEROS\n *\n * Usada para Impacto, Criticidade e Esforço\n *\n * Alto  -> 3\n * Médio -> 2\n * Baixo -> 1\n * Vazio -> 0\n * ===================================================*/\nfunction toNum(value) {\n  const v = (value || \"\").toString().trim();\n  if (v === \"Alto\") return 3;\n  if (v === \"Médio\" || v === \"Medio\") return 2;\n  if (v === \"Baixo\") return 1;\n  return 0;\n}\n\n\n/* ===================================================\n * IDENTIFICAÇÃO DO PESO DE FATURAMENTO (CLIENTE)\n *\n * Regra:\n * - Procura se o nome do cliente contém\n *   algum termo da tabela de pesos\n * - O primeiro match define o peso\n * ===================================================*/\nconst account = normalize($json.Account);\nlet pesoFaturamento = 0;\n\nfor (const item of pesos) {\n  if (account.includes(normalize(item.nome))) {\n    pesoFaturamento = item.peso;\n    break;\n  }\n}\n\n\n/* ===================================================\n * AMORTECIMENTO DO PESO DE FATURAMENTO\n *\n * Objetivo:\n * Manter o cliente como MAIOR decisor,\n * porém sem explodir o score final.\n *\n * Fórmula:\n * sqrt(peso) * 4\n *\n * Exemplos:\n * 10 -> 13\n * 8  -> 11\n * 6  -> 10\n * 4  -> 8\n * 2  -> 6\n * ===================================================*/\nconst scoreFaturamento =\n  pesoFaturamento > 0\n    ? Math.round(Math.sqrt(pesoFaturamento) * 4)\n    : 0;\n\n\n/* ===================================================\n * CRITÉRIOS OPERACIONAIS PRINCIPAIS\n * ===================================================*/\nconst impacto = toNum($json.Impacto);              // impacto operacional\nconst criticidade = toNum($json.Criticidade);      // risco / criticidade\nconst esforço = toNum($json[\"Esforço\"]);            // esforço necessário\nconst insumos = $json[\"Insumos fornecidos?\"] === \"Sim\" ? 1 : 0;\n\n\n/* ===================================================\n * PESO POR TIPO DE ATIVIDADE\n *\n * Implantação:\n * - Normalmente ligada a faturamento novo\n *\n * Sustentação:\n * - Mantém operação ativa\n * ===================================================*/\nconst tipoAtividade = normalize($json[\"Tipo de atividade\"]);\nlet pesoTipo = 0;\n\nif (tipoAtividade.includes(\"implant\")) {\n  pesoTipo = 2;\n} else if (tipoAtividade.includes(\"susten\")) {\n  pesoTipo = 1;\n}\n\n\n/* ===================================================\n * PESO POR PROXIMIDADE DE PRAZO (DATA LIMITE)\n *\n * Quanto mais próximo o prazo, maior o peso\n * ===================================================*/\nconst dataLimiteRaw = $json.Data_limite || null;\nlet pesoPrazo = 0;\n\nif (dataLimiteRaw) {\n  const hoje = new Date();\n  const limite = new Date(dataLimiteRaw);\n  const diffMs = limite.getTime() - hoje.getTime();\n  const diffDias = Math.ceil(diffMs / (1000 * 60 * 60 * 24));\n\n  if (diffDias <= 3) {\n    pesoPrazo = 3;      // prazo crítico\n  } else if (diffDias <= 7) {\n    pesoPrazo = 2;      // prazo curto\n  } else if (diffDias <= 15) {\n    pesoPrazo = 1;      // prazo aproximando\n  }\n}\n\n\n/* ===================================================\n * AJUSTES DE PESO DEFINIDOS NA CALIBRAÇÃO\n *\n * Impacto e Criticidade:\n * - Peso moderado (1.5)\n *\n * Esforço:\n * - Vira penalidade\n * - Quanto maior o esforço, menor o score\n * ===================================================*/\nconst scoreImpacto = impacto * 1.5;\nconst scoreCriticidade = criticidade * 1.5;\n\n// Penalidade leve, mas consistente\nconst penalidadeEsforco = esforço * 0.6;\n\n\n/* ===================================================\n * CÁLCULO FINAL DO SCORE\n * ===================================================*/\nlet score =\n  scoreFaturamento +   // principal decisor\n  scoreImpacto +\n  scoreCriticidade +\n  insumos +\n  pesoTipo +\n  pesoPrazo -\n  penalidadeEsforco;\n\n\n/* ===================================================\n * AJUSTES FINAIS\n * - Evita score negativo\n * - Arredonda para inteiro\n * ===================================================*/\nscore = Math.max(0, Math.round(score));\n\n\n/* ===================================================\n * CLASSIFICAÇÃO DA PRIORIDADE\n *\n * Faixas calibradas para reduzir\n * excesso de chamados \"Impeditivos\"\n * ===================================================*/\nlet categoria = \"Muito baixo\";\n\nif (score >= 22) {\n  categoria = \"Impeditivo\";\n} else if (score >= 17) {\n  categoria = \"Altíssimo\";\n} else if (score >= 12) {\n  categoria = \"Alto\";\n} else if (score >= 7) {\n  categoria = \"Baixo\";\n}\n\n\n/* ===================================================\n * RETORNO PARA OS PRÓXIMOS NODES DO FLUXO\n * ===================================================*/\nreturn [\n  {\n    json: {\n      issueKey: $json.issueKey,\n      scoreFinal: score,\n      categoriaPrioridade: categoria,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        368
+      ],
+      "id": "938f8db3-d175-4f9c-9dfd-a2a663c2dff9",
+      "name": "Decisor da matriz"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "options": {
+          "jql": "project = DX AND status = REFINAMENTO ORDER BY Rank ASC"
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        352
+      ],
+      "id": "1ce5e28b-daf6-4ed2-b882-6c5adf21fa37",
+      "name": "Busca jiras em refinamento",
+      "retryOnFail": true,
+      "alwaysOutputData": false,
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "",
+          "name": "Jira API (configure sua credencial)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0c05b3e5-a34f-4097-8e03-aecba8d71a48",
+              "name": "issueKey",
+              "value": "={{$json.key}}",
+              "type": "string"
+            },
+            {
+              "id": "1e34d6d0-1368-495e-8644-b1e1f9caa193",
+              "name": "Account",
+              "value": "={{ $json.fields.customfield_10113.value }}",
+              "type": "string"
+            },
+            {
+              "id": "836fa00b-bd55-4ff8-af8a-d1c9c9edd485",
+              "name": "Responsavel",
+              "value": "={{ $json.fields.assignee.displayName }}",
+              "type": "string"
+            },
+            {
+              "id": "903ec6fc-462f-47a7-b434-f3bb9f4cd53e",
+              "name": "Status",
+              "value": "={{ $json.fields.status.name }}",
+              "type": "string"
+            },
+            {
+              "id": "38a01908-86c9-4228-9482-f3f01cb7d124",
+              "name": "Solicitante",
+              "value": "={{ $json.fields.creator.displayName }}",
+              "type": "string"
+            },
+            {
+              "id": "af1e6d16-b99c-46b3-b7c0-1c41cdf56c5a",
+              "name": "Centro_de_custo",
+              "value": "={{ $json.fields.customfield_10201[0].value }}",
+              "type": "string"
+            },
+            {
+              "id": "009f100e-bed1-4788-8537-1544b8aad651",
+              "name": "Descricao",
+              "value": "={{ $json.fields.description }}",
+              "type": "string"
+            },
+            {
+              "id": "a65dae93-2c0c-47c1-89c6-0e6ce8b5c549",
+              "name": "Resumo",
+              "value": "={{ $json.fields.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "bd8b52d5-7238-4cdc-8284-a28db4922ae4",
+              "name": "Data_criacao",
+              "value": "={{ $json.fields.created }}",
+              "type": "string"
+            },
+            {
+              "id": "156e454a-f624-46b9-8c5e-c02fa663304e",
+              "name": "Data_limite",
+              "value": "={{ $json.fields.duedate }}",
+              "type": "string"
+            },
+            {
+              "id": "061d6ef7-c86c-401f-ba0c-4147a10fc694",
+              "name": "Start_date",
+              "value": "={{ $json.fields.customfield_10015 }}",
+              "type": "string"
+            },
+            {
+              "id": "30bc812c-2462-4229-9b80-e2605f06db55",
+              "name": "Tempo_estimado",
+              "value": "={{ $json.fields.timeestimate }} segundos",
+              "type": "string"
+            },
+            {
+              "id": "cc11ca1e-361e-43c7-b0e9-a7ab816d6597",
+              "name": "Tipo_item",
+              "value": "={{ $json.fields.issuetype.name }}",
+              "type": "string"
+            },
+            {
+              "id": "fec5afcc-68bc-4be4-8fb3-1bcda39f7a83",
+              "name": "Componente",
+              "value": "={{ $json.fields.components[0].name }}",
+              "type": "string"
+            },
+            {
+              "id": "de6f5ed5-cacb-4ca3-bfc8-3d05c43c5a6f",
+              "name": "Esforço",
+              "value": "={{ $json.fields.customfield_10797.value }}",
+              "type": "string"
+            },
+            {
+              "id": "0121c034-6e9d-4d83-9ec2-651334771955",
+              "name": "Criticidade",
+              "value": "={{ $json.fields.customfield_10798.value }}",
+              "type": "string"
+            },
+            {
+              "id": "2480a9a5-b9f0-42f8-9763-1156d50d3470",
+              "name": "Impacto",
+              "value": "={{ $json.fields.customfield_10725[0].value }}",
+              "type": "string"
+            },
+            {
+              "id": "3793082b-e0ba-486f-9ab8-ac57845d69dd",
+              "name": "Insumos fornecidos?",
+              "value": "={{ $json.fields.customfield_10800.value }}",
+              "type": "string"
+            },
+            {
+              "id": "0fe0e08a-9d51-46dd-899e-0c83224c717f",
+              "name": "Tipo de atividade",
+              "value": "={{ $json.fields.customfield_10460.value }}",
+              "type": "string"
+            },
+            {
+              "id": "4c388ae3-a7d6-42de-a3c2-8a380557ffb7",
+              "name": "Possibilidade de adoção de IA/Automação",
+              "value": "={{ $json.fields.customfield_10833[0].value }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1936,
+        368
+      ],
+      "id": "60ee47be-16a5-4f70-9e45-0f9d6188dd96",
+      "name": "Normaliza dados"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "issueKey": "={{$json.issueKey}}",
+        "updateFields": {
+          "customFieldsUi": {
+            "customFieldsValues": [
+              {
+                "fieldId": {
+                  "__rl": true,
+                  "value": "customfield_10835",
+                  "mode": "id"
+                },
+                "fieldValue": "={{ $json.categoriaPrioridade }}"
+              },
+              {
+                "fieldId": {
+                  "__rl": true,
+                  "value": "customfield_10868",
+                  "mode": "id"
+                },
+                "fieldValue": "={{ $json.scoreFinal }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2352,
+        368
+      ],
+      "id": "8f6865b8-a6f4-4d11-bf25-373221409fea",
+      "name": "Atualiza matriz de priorização",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "",
+          "name": "Jira API (configure sua credencial)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "issueKey": "={{ $('Decisor da matriz').item.json.issueKey }}",
+        "updateFields": {
+          "statusId": {
+            "__rl": true,
+            "value": "11",
+            "mode": "id"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2528,
+        368
+      ],
+      "id": "29abe187-8ffd-4ce5-a3b9-827674df54e2",
+      "name": "Atualiza Status",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "",
+          "name": "Jira API (configure sua credencial)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Matriz de priorização automátca",
+        "height": 608,
+        "width": 1648,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1056,
+        144
+      ],
+      "typeVersion": 1,
+      "id": "fece517c-35cf-4e09-bfd2-f9b18528fb9c",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1728,
+        352
+      ],
+      "id": "8a8116ba-7ccb-4e67-a376-cebfcbfd8b62",
+      "name": "Loop Over Items1"
+    },
+    {
+      "parameters": {
+        "content": "Visão geral do fluxo\n\nEste fluxo automatiza a matriz de priorização do projeto DX, avaliando os itens em status Refinamento no Jira.\nA cada execução, ele calcula um score objetivo, classifica a prioridade e atualiza automaticamente os campos do Jira. Em seguida, move o item para o próximo status do processo.\n\nO objetivo é.\nEliminar priorização subjetiva.\nGarantir foco no que gera mais valor, menor risco e maior urgência.\nPadronizar decisões independentemente de quem esteja operando.",
+        "height": 608
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        768,
+        144
+      ],
+      "typeVersion": 1,
+      "id": "6bac2d63-f32b-49b7-9be8-61b5246e421a",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "O que faz\nPermite disparar o mesmo fluxo manualmente via requisição HTTP.\n\nPor que existe\nOferece flexibilidade para rodar a matriz sob demanda.\nÚtil para testes, ajustes ou reprocessamento pontual.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1104,
+        512
+      ],
+      "typeVersion": 1,
+      "id": "80f46145-f09c-4bf4-8578-bc93a35c146a",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "O que faz\nProcessa os itens do Jira um por vez.\n\nPor que existe\nGarante que cada chamado seja avaliado individualmente, sem misturar dados.\n\nRegra de negócio\nCada item tem seu próprio score e prioridade.\nNão existe média nem comparação direta entre itens durante o cálculo.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1488,
+        160
+      ],
+      "typeVersion": 1,
+      "id": "cff28d1b-4215-4cbc-882f-23bcbc5eb87c",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "O que faz\nExtrai e padroniza os dados do Jira, transformando campos complexos em informações simples e diretas.\n\nExemplos de dados normalizados\nCliente (Account).\nImpacto, Criticidade e Esforço.\nTipo de atividade.\nExistência de insumos.\nData limite.\nResponsável, status, resumo, descrição.\n\nPor que existe\nGarante que o decisor receba dados limpos e consistentes, independentemente de como o Jira armazena internamente.\n\nRegra de negócio\nA matriz só funciona corretamente se os dados estiverem padronizados.\nAqui se evita erro por campo vazio, formato diferente ou estrutura complexa.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1696,
+        560
+      ],
+      "typeVersion": 1,
+      "id": "0e9b7015-c9c2-4f37-ac68-88e7f45a45d0",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "Este é o coração do fluxo.\n\n1. Peso por cliente (faturamento)\n\nCada cliente recebe um peso baseado em relevância estratégica e impacto financeiro.\n\nExemplo de regra.\nClientes estratégicos recebem peso 10.\nClientes médios recebem peso intermediário.\nClientes não listados recebem peso 0.\n\nRegra de negócio\nChamados de clientes estratégicos naturalmente sobem na fila.\n\n2. Conversão de Impacto, Criticidade e Esforço\n\nValores qualitativos são convertidos em números.\n\nAlto = 3\nMédio = 2\nBaixo = 1\n\nIsso permite cálculo objetivo.\n\n3. Insumos fornecidos\n\nSe os insumos já foram fornecidos, o item ganha ponto extra.\n\nRegra de negócio\nChamados prontos para execução são priorizados, pois não travam o time.\n\n4. Tipo de atividade\n\nImplantação recebe peso maior que sustentação.\n\nRegra de negócio\nImplantações puxam mais faturamento e crescimento.\nSustentação é importante, mas não deve travar evolução.\n\n5. Proximidade do prazo (Data limite)\n\nQuanto mais próximo o prazo, maior o peso.\n\nAté 3 dias. Muito urgente\nAté 7 dias. Urgente\nAté 15 dias. Atenção\nSem data ou prazo distante. Sem peso\n\nRegra de negócio\nRisco de atraso impacta diretamente a prioridade.\n\n6. Cálculo do score final\n\nO score final soma todos os fatores, com pesos diferentes.\n\nImpacto e Criticidade têm peso maior.\nEsforço entra com peso menor.\nCliente, prazo e tipo de atividade influenciam fortemente.\n\nObjetivo\nEquilibrar valor, risco, urgência e viabilidade.\n\n7. Classificação da prioridade\n\nCom base no score final, o item é classificado em faixas.\n\nImpeditivo. Score muito alto\nAltíssimo\nAlto\nBaixo\nMuito baixo\n\nRegra de negócio\nA classificação orienta decisão de execução e ordem de ataque.",
+        "width": 198,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1888,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "d2960bb8-c2c4-49ca-a36e-d57d9536e92d",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "* Objetivo:\n * Calcular um score de prioridade baseado em:\n * - Impacto financeiro (cliente / faturamento)\n * - Impacto operacional e criticidade\n * - Tipo de atividade\n * - Urgência de prazo\n * - Esforço necessário (como penalidade)\n *\n * O score final gera a categoria de prioridade:\n * Muito baixo | Baixo | Alto | Altíssimo | Impeditivo",
+        "width": 166,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2112,
+        560
+      ],
+      "typeVersion": 1,
+      "id": "8cd0b6d6-aaf7-4794-ae3d-94085edc16a9",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "O que faz\nMove o item para o próximo status do fluxo.\n\nPor que existe\nIndica que o refinamento foi concluído e a decisão de prioridade já foi tomada.\n\nRegra de negócio\nItem refinado, priorizado e pronto para próxima etapa do processo.",
+        "width": 150,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2336,
+        192
+      ],
+      "typeVersion": 1,
+      "id": "9a4a919c-f0e2-4260-aabd-55098d79ece0",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "Resumo executivo\n\nEste fluxo transforma priorização em um processo técnico, rastreável e justo.\nEle reduz ruído, elimina decisões subjetivas e protege o time de urgências mal classificadas.\nA prioridade deixa de ser percepção. Passa a ser regra.",
+        "height": 608,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2720,
+        144
+      ],
+      "typeVersion": 1,
+      "id": "6e08b690-6bc6-431e-b143-f3b9806f61ac",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        352
+      ],
+      "id": "0be2cb58-c391-4443-9daf-d42b7cae5790",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Decisor da matriz": {
+      "main": [
+        [
+          {
+            "node": "Atualiza matriz de priorização",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Busca jiras em refinamento": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normaliza dados": {
+      "main": [
+        [
+          {
+            "node": "Decisor da matriz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualiza matriz de priorização": {
+      "main": [
+        [
+          {
+            "node": "Atualiza Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualiza Status": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Normaliza dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Busca jiras em refinamento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "saveExecutionProgress": true,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": ""
+  },
+  "versionId": "00000000-0000-0000-0000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "xxxxxxxx-demo-instance-id"
+  },
+  "id": "demo-workflow-id",
+  "tags": []
+}

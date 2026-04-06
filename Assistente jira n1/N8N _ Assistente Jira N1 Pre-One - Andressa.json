@@ -1,0 +1,179 @@
+{
+  "name": "Assistente Jira N1 - Portfolio Demo",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e613d1b7-b81c-4b61-a907-cc5c9a2d5679",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      ticket_id: 'DX-2081',\n      prioridade: 'High',\n      responsavel: 'Analista N1',\n      status: 'Aberto',\n      solicitante: 'Cliente Demo',\n      centro_de_custo: 'Opera??es',\n      tipo_ticket: 'Bug',\n      classificacao_financeira: 'M?dio impacto',\n      resumo: 'Falha no processamento do arquivo de importa??o PreOne',\n      descricao: 'Ao enviar o arquivo CNAB, o sistema retorna a mensagem truncation error na etapa de valida??o do layout.'\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "7fca3b95-29a3-4c1d-ab95-790dec969f3b",
+      "name": "Mock ticket normalizado"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"acao\": \"adicionar_comentario\",\n  \"ticket\": {{ JSON.stringify($(\"Mock ticket normalizado\").item.json.ticket_id) }},\n  \"destino\": \"jira-mock\",\n  \"comentario\": {{ JSON.stringify(\"Erro: \" + $json.output.Erro + \"\\n\\nTratativa: \" + $(\"Triagem mockada\").item.json.output.tratativa) }}\n}"
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1024,
+        -128
+      ],
+      "id": "a4c02267-0706-4dc1-bb70-9c2f234bce5e",
+      "name": "Registrar coment?rio mock"
+    },
+    {
+      "parameters": {
+        "jsCode": "function classificarErro(descricao) {\n  const texto = String(descricao || '').toLowerCase();\n\n  if (texto.includes('truncation') || texto.includes('truncagem')) {\n    return {\n      Erro: 'Truncation error',\n      tratativa: 'Erro mapeado como necessidade de ajuste t?cnico interno. Encaminhar para an?lise especializada com evid?ncias do arquivo e do layout utilizado.',\n      escalar_para_humano: true,\n      erro_identificado: 'Truncation error',\n      causa_raiz: 'Campos do arquivo excedem o tamanho esperado pelo layout de importa??o.',\n      acao_do_agente: 'ESCALADA',\n      resposta_sugerida: 'Identificamos um erro t?cnico no processamento do arquivo e o caso ser? encaminhado para an?lise do time respons?vel.'\n    };\n  }\n\n  if (texto.includes('encoding')) {\n    return {\n      Erro: 'Encoding inv?lido',\n      tratativa: 'Solicitar novo envio do arquivo em UTF-8 sem caracteres especiais incompat?veis com o layout.',\n      escalar_para_humano: false,\n      erro_identificado: 'Encoding inv?lido',\n      causa_raiz: 'O arquivo foi gerado em codifica??o diferente da esperada pelo importador.',\n      acao_do_agente: 'RESPOSTA',\n      resposta_sugerida: 'Identificamos problema de codifica??o no arquivo. Gere um novo arquivo em UTF-8 e realize uma nova tentativa.'\n    };\n  }\n\n  return {\n    Erro: 'Erro n?o mapeado',\n    tratativa: 'Estamos fazendo a tratativa da situa??o e responderemos o mais r?pido poss?vel.',\n    escalar_para_humano: true,\n    erro_identificado: 'Erro n?o mapeado',\n    causa_raiz: 'N?o foi poss?vel identificar um padr?o confi?vel com base na descri??o recebida.',\n    acao_do_agente: 'ESCALADA',\n    resposta_sugerida: 'Recebemos sua solicita??o e o caso ser? analisado pelo time respons?vel.'\n  };\n}\n\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    output: classificarErro(item.json.descricao)\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "9c164399-87d7-4cd3-b31b-40cee8b14bc9",
+      "name": "Triagem mockada"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f49874f1-859a-4fcb-ab2d-715e001065d8",
+              "leftValue": "={{ $json.output.escalar_para_humano }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "1a09fbc9-0848-4a33-a5ea-8a322a62f260",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"acao\": \"atualizar_status\",\n  \"ticket\": {{ JSON.stringify($(\"Mock ticket normalizado\").item.json.ticket_id) }},\n  \"novo_status\": \"Aguardando ?rea de Neg?cio\",\n  \"destino\": \"jira-mock\"\n}"
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1024,
+        96
+      ],
+      "id": "95ef3e2c-7102-42ab-a8d6-0edf4356f7dc",
+      "name": "Registrar transi??o mock"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Mock ticket normalizado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock ticket normalizado": {
+      "main": [
+        [
+          {
+            "node": "Triagem mockada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triagem mockada": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Registrar coment?rio mock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar transi??o mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar coment?rio mock": {
+      "main": [
+        []
+      ]
+    },
+    "Registrar transi??o mock": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

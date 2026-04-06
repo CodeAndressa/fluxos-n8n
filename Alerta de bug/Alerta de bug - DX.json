@@ -1,0 +1,424 @@
+{
+  "name": "Alerta de bug - DX - Portfolio Demo",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"Chave do jira\": {{ JSON.stringify($json.key || \"\") }},\n  \"Resumo\": {{ JSON.stringify($json.fields?.summary || \"\") }},\n  \"Responsável\": {{ JSON.stringify($json.fields?.assignee?.displayName || \"Sem responsável\") }},\n  \"Status\": {{ JSON.stringify($json.fields?.status?.name || \"Sem status\") }},\n  \"Tipo de atividade\": {{ JSON.stringify($json.fields?.customfield_10460?.value || \"Sustentação\") }},\n  \"Componente\": {{ JSON.stringify(($json.fields?.components?.[0]?.name) || \"Sem componente\") }},\n\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        432,
+        0
+      ],
+      "id": "54855a0f-1c54-46bd-808d-ac41c531b021",
+      "name": "Normaliza backlog geral1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.Componente }}",
+                    "rightValue": "Implantação AD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "36e83918-f07d-4e04-b0f7-729c674e97e7"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Implantação AD"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "395efd38-4a7d-46cb-964b-f267c04a12de",
+                    "leftValue": "={{ $json.Componente }}",
+                    "rightValue": "Barramento",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Barramento"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "9d8fb3eb-2d8e-47c3-a006-c0a73b22c79e",
+                    "leftValue": "={{ $json.Componente }}",
+                    "rightValue": "PreOne",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PreOne"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c528d225-0b2b-4121-9f80-6d9850c56c61",
+                    "leftValue": "={{ $json.Componente }}",
+                    "rightValue": "Files",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Files"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "65f6cd5d-ecdf-4ae4-ba78-34fad2e25624",
+                    "leftValue": "={{ $json.Componente }}",
+                    "rightValue": "Portal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Portal"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "ebc63923-632e-491b-916a-939cfa534a1d",
+                    "leftValue": "={{ $json.Componente }}",
+                    "rightValue": "Telecobrança",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Telecobrança"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        -64
+      ],
+      "id": "b4d70c58-dbf1-44ac-bbf6-9702d6eb25d8",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- CONFIGURA??O DE IMAGEM (LOGO OPCIONAL) ---\n\nconst LOGO_BASE64 = '';\n\n// --- CONFIGURA??O DE CORES ---\nconst COLORS = {\n    primaryDeep: '#0120EB',\n    primary: '#3559EB',\n    primaryLight: '#3DB7F4',\n    textDeep: '#243A83',\n    accentPink: '#FE70BD',\n    accentGreen: '#40EB4F',\n    pageBg: '#F5F7FD',\n    cardBg: '#FFFFFF',\n    border: '#E0E6F8',\n    mutedText: '#6E7CA0'\n};\n\nconst JIRA_BASE_URL = 'https://jira-demo.exemplo.com/browse/';\n\nfunction getSafeDate() {\n    try {\n        const dtf = new Intl.DateTimeFormat('pt-BR', {\n            dateStyle: 'short',\n            timeStyle: 'medium',\n            timeZone: 'America/Sao_Paulo'\n        });\n        return dtf.format(new Date());\n    } catch (e) {\n        return 'Data n?o dispon?vel';\n    }\n}\n\nconst results = [];\n\nfor (const item of $input.all()) {\n    const jiraData = item.json;\n    const chave = jiraData['Chave do jira'] || jiraData['key'];\n    const componente = jiraData['Componente'] || 'Sem componente';\n    const resumo = jiraData['Resumo'] || 'Sem t?tulo';\n    const isUrgent = String(jiraData['Prioridade']).toLowerCase().includes('high') || String(jiraData['Prioridade']).toLowerCase().includes('critical') || String(jiraData['Prioridade']).toLowerCase().includes('cr?tica');\n    const headerColor = isUrgent ? COLORS.accentPink : COLORS.primaryDeep;\n\n    const logoHtml = (LOGO_BASE64 && String(LOGO_BASE64).trim())\n        ? `<img src=\"${LOGO_BASE64}\" alt=\"Logo\" style=\"max-height:40px; width:auto; display:block; margin-bottom:5px;\">`\n        : '';\n\n    const htmlBody = `\n<!DOCTYPE html>\n<html>\n<head>\n    <link href=\"https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@600;700&display=swap\" rel=\"stylesheet\">\n</head>\n<body style=\"margin:0; padding:0; background-color:${COLORS.pageBg}; font-family:'Lato', Helvetica, Arial, sans-serif; color:${COLORS.textDeep};\">\n    <div style=\"padding:40px 20px;\">\n        <div style=\"max-width:600px; margin:0 auto; background:${COLORS.cardBg}; border-radius:24px; overflow:hidden; box-shadow:0 10px 30px rgba(1, 32, 235, 0.08);\">\n            <div style=\"background: linear-gradient(135deg, ${headerColor} 0%, ${COLORS.primary} 100%); padding:30px; color:#FFFFFF;\">\n                <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n                    <tr>\n                        <td style=\"vertical-align:top;\">\n                            <div style=\"font-family:'Poppins', sans-serif; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; opacity:0.9; margin-bottom:4px;\">\n                                Alerta de Bug\n                            </div>\n                            <h1 style=\"font-family:'Poppins', sans-serif; font-size:22px; font-weight:700; margin:0; line-height:1.2;\">\n                                Novo Bug Detectado: ${chave}\n                            </h1>\n                        </td>\n                        <td align=\"right\" style=\"vertical-align:top; width:120px;\">\n                            ${logoHtml}\n                            <div style=\"background:rgba(255,255,255,0.2); padding:6px 10px; border-radius:10px; font-size:10px; font-weight:700; display:inline-block; margin-top:5px; white-space:nowrap;\">\n                                ${componente}\n                            </div>\n                        </td>\n                    </tr>\n                </table>\n            </div>\n\n            <div style=\"padding:30px;\">\n                <p style=\"font-size:15px; margin-top:0; color:${COLORS.mutedText};\">\n                    Ol? time, um novo bug foi identificado no Jira. Abaixo est? o resumo formatado para notifica??o do componente respons?vel.\n                </p>\n\n                <div style=\"margin:25px 0; padding:20px; border-left:4px solid ${headerColor}; background:#F9FAFF;\">\n                    <div style=\"font-size:11px; color:${COLORS.mutedText}; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;\">Resumo</div>\n                    <div style=\"font-size:18px; font-weight:700; color:${COLORS.primaryDeep}; line-height:1.4;\">\n                        ${resumo}\n                    </div>\n                </div>\n\n                <div style=\"background:${COLORS.pageBg}; border-radius:16px; padding:20px; border:1px solid ${COLORS.border}; margin:20px 0;\">\n                    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"font-size:14px; border-collapse:collapse;\">\n                        <tr>\n                            <td style=\"padding:8px 0; color:${COLORS.mutedText}; width:120px; font-weight:700;\">Respons?vel:</td>\n                            <td style=\"padding:8px 0; font-weight:700;\">${jiraData['Respons?vel']}</td>\n                        </tr>\n                        <tr>\n                            <td style=\"padding:8px 0; color:${COLORS.mutedText}; font-weight:700;\">Componente:</td>\n                            <td style=\"padding:8px 0; font-weight:700;\">${componente}</td>\n                        </tr>\n                        <tr>\n                            <td style=\"padding:8px 0; color:${COLORS.mutedText}; font-weight:700;\">Status Atual:</td>\n                            <td style=\"padding:8px 0;\">\n                                <span style=\"background:${COLORS.primaryLight}; color:#FFFFFF; padding:4px 10px; border-radius:8px; font-size:12px; font-weight:700;\">\n                                    ${jiraData['Status']}\n                                </span>\n                            </td>\n                        </tr>\n                    </table>\n                </div>\n\n                <div align=\"center\" style=\"margin:32px 0;\">\n                    <a href=\"${JIRA_BASE_URL}${chave}\"\n                       style=\"background:${COLORS.primaryDeep}; color:#FFFFFF; text-decoration:none; padding:16px 32px; border-radius:14px; font-family:'Poppins', sans-serif; font-weight:700; font-size:14px; display:inline-block; box-shadow:0 6px 20px rgba(1, 32, 235, 0.25);\">\n                        Ver no Jira\n                    </a>\n                </div>\n\n                <footer style=\"border-top:1px solid ${COLORS.border}; padding-top:20px; margin-top:20px; text-align:center;\">\n                    <div style=\"font-size:11px; color:${COLORS.mutedText};\">\n                        Notifica??o gerada em: <b>${getSafeDate()}</b><br><br>\n                        Fluxo demonstrativo para portf?lio com dados mockados\n                    </div>\n                </footer>\n            </div>\n        </div>\n    </div>\n</body>\n</html>\n`;\n\n    results.push({\n        json: {\n            html: htmlBody,\n            Componente: componente,\n            Chave: chave,\n            Resumo: resumo\n        }\n    });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        0
+      ],
+      "id": "372df3a1-f3e1-487a-ad10-233fd75f0f38",
+      "name": "Criar template de e-mail"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5891d911-00e4-4822-a698-87babecf96e4",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const mockIssues = [\n  {\n    key: 'DX-1042',\n    fields: {\n      summary: 'Erro ao importar lote de arquivos no m?dulo Files',\n      assignee: { displayName: 'Analista de Suporte' },\n      status: { name: 'Aberto' },\n      customfield_10460: { value: 'Sustenta??o' },\n      priority: { name: 'High' },\n      components: [{ name: 'Files' }]\n    }\n  },\n  {\n    key: 'DX-1043',\n    fields: {\n      summary: 'Falha de autentica??o no Portal do cliente',\n      assignee: { displayName: 'Time Portal' },\n      status: { name: 'Em an?lise' },\n      customfield_10460: { value: 'Sustenta??o' },\n      priority: { name: 'Medium' },\n      components: [{ name: 'Portal' }]\n    }\n  },\n  {\n    key: 'DX-1044',\n    fields: {\n      summary: 'Integra??o com AD n?o atualiza permiss?es ap?s novo cadastro',\n      assignee: { displayName: 'Squad Implanta??o AD' },\n      status: { name: 'Novo' },\n      customfield_10460: { value: 'Implanta??o' },\n      priority: { name: 'Critical' },\n      components: [{ name: 'Implanta??o AD' }]\n    }\n  },\n  {\n    key: 'DX-1045',\n    fields: {\n      summary: 'Webhook do barramento retorna timeout em picos de processamento',\n      assignee: { displayName: 'Engenharia de Integra??o' },\n      status: { name: 'Triagem' },\n      customfield_10460: { value: 'Sustenta??o' },\n      priority: { name: 'High' },\n      components: [{ name: 'Barramento' }]\n    }\n  },\n  {\n    key: 'DX-1046',\n    fields: {\n      summary: 'Discador PreOne n?o consolida retorno de chamada em lote',\n      assignee: { displayName: 'Equipe PreOne' },\n      status: { name: 'Em andamento' },\n      customfield_10460: { value: 'Sustenta??o' },\n      priority: { name: 'Medium' },\n      components: [{ name: 'PreOne' }]\n    }\n  },\n  {\n    key: 'DX-1047',\n    fields: {\n      summary: 'Regra de cobran?a n?o reprocessa contato finalizado no mesmo dia',\n      assignee: { displayName: 'Time Telecobran?a' },\n      status: { name: 'Aberto' },\n      customfield_10460: { value: 'Sustenta??o' },\n      priority: { name: 'Low' },\n      components: [{ name: 'Telecobran?a' }]\n    }\n  }\n];\n\nreturn mockIssues.map(issue => ({ json: issue }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "85cff1b2-0fd8-4b0f-b911-642171758bd2",
+      "name": "Mock bugs recentes"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"canal\": \"mock-email\",\n  \"time_destino\": \"Implanta??o AD\",\n  \"destinatarios_mock\": [\"lider.implantacao.ad@empresa-demo.com\", \"squad.ad@empresa-demo.com\"],\n  \"chave\": {{ JSON.stringify($json.Chave || \"\") }},\n  \"componente\": {{ JSON.stringify($json.Componente || \"\") }},\n  \"resumo\": {{ JSON.stringify($json.Resumo || \"\") }},\n  \"html_preview\": {{ JSON.stringify($json.html || \"\") }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -480
+      ],
+      "id": "e5869a60-31cc-44b8-9151-583a0a278618",
+      "name": "Registrar sa?da - AD"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"canal\": \"mock-email\",\n  \"time_destino\": \"Barramento\",\n  \"destinatarios_mock\": [\"time.barramento@empresa-demo.com\"],\n  \"chave\": {{ JSON.stringify($json.Chave || \"\") }},\n  \"componente\": {{ JSON.stringify($json.Componente || \"\") }},\n  \"resumo\": {{ JSON.stringify($json.Resumo || \"\") }},\n  \"html_preview\": {{ JSON.stringify($json.html || \"\") }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -288
+      ],
+      "id": "b10a7302-c11d-4152-91c6-5ca75afbb6d3",
+      "name": "Registrar sa?da - Barramento"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"canal\": \"mock-email\",\n  \"time_destino\": \"PreOne\",\n  \"destinatarios_mock\": [\"time.preone@empresa-demo.com\"],\n  \"chave\": {{ JSON.stringify($json.Chave || \"\") }},\n  \"componente\": {{ JSON.stringify($json.Componente || \"\") }},\n  \"resumo\": {{ JSON.stringify($json.Resumo || \"\") }},\n  \"html_preview\": {{ JSON.stringify($json.html || \"\") }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -96
+      ],
+      "id": "e74e2d6a-ff33-42ce-a0dc-6d5a6209e3e1",
+      "name": "Registrar sa?da - PreOne"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"canal\": \"mock-email\",\n  \"time_destino\": \"Files\",\n  \"destinatarios_mock\": [\"time.files@empresa-demo.com\"],\n  \"chave\": {{ JSON.stringify($json.Chave || \"\") }},\n  \"componente\": {{ JSON.stringify($json.Componente || \"\") }},\n  \"resumo\": {{ JSON.stringify($json.Resumo || \"\") }},\n  \"html_preview\": {{ JSON.stringify($json.html || \"\") }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        96
+      ],
+      "id": "b8e8dd83-7898-4b09-b9a1-ccb977dd6a38",
+      "name": "Registrar sa?da - Files"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"canal\": \"mock-email\",\n  \"time_destino\": \"Portal\",\n  \"destinatarios_mock\": [\"time.portal@empresa-demo.com\"],\n  \"chave\": {{ JSON.stringify($json.Chave || \"\") }},\n  \"componente\": {{ JSON.stringify($json.Componente || \"\") }},\n  \"resumo\": {{ JSON.stringify($json.Resumo || \"\") }},\n  \"html_preview\": {{ JSON.stringify($json.html || \"\") }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        288
+      ],
+      "id": "8d4d4140-dc43-4c7e-8e0d-6fb3e317e988",
+      "name": "Registrar sa?da - Portal"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"canal\": \"mock-email\",\n  \"time_destino\": \"Telecobrança\",\n  \"destinatarios_mock\": [\"time.telecobranca@empresa-demo.com\"],\n  \"chave\": {{ JSON.stringify($json.Chave || \"\") }},\n  \"componente\": {{ JSON.stringify($json.Componente || \"\") }},\n  \"resumo\": {{ JSON.stringify($json.Resumo || \"\") }},\n  \"html_preview\": {{ JSON.stringify($json.html || \"\") }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        496
+      ],
+      "id": "4c8d1c2f-1164-49bf-ae51-094a1a50b519",
+      "name": "Registrar saída - Telecobrança"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Normaliza backlog geral1": {
+      "main": [
+        [
+          {
+            "node": "Criar template de e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Registrar sa?da - AD",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar sa?da - Barramento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar sa?da - PreOne",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar sa?da - Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar sa?da - Portal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar saída - Telecobrança",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar template de e-mail": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Mock bugs recentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock bugs recentes": {
+      "main": [
+        [
+          {
+            "node": "Normaliza backlog geral1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar sa?da - AD": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
